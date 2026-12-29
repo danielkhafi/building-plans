@@ -187,7 +187,7 @@ function render() {
   }
   if (S.cmp.length) kids.push(...compare());
   if (r && meta) kids.push(el("p", { className: "muted", textContent: `הליכה ב-5 קמ"ש לאורך רחובות ושבילים. רחובות ושירותים: OpenStreetMap, נכון ל-${day(meta.osm)}. מוסדות חינוך: משרד החינוך, ${day(meta.edu)}; ${num(meta.edu_skipped)} מוסדות בארץ בלי כתובת מדויקת לא נכללים. תחנות אוטובוס: משרד התחבורה, ${day(meta.bus)}. גובה: Copernicus DEM, רזולוציה של 30 מ', פחות מדויק ליד בניינים. מרפאות, סופרים ובתי אוכל חסרים בחלק מהמקומות, ולכן ציון נמוך יכול לנבוע מחוסר מידע.` }));
-  box.replaceChildren(...kids); if (keep && $(keep)) $(keep).focus({ preventScroll: true });
+  box.replaceChildren(...kids.filter(k => k)); if (keep && $(keep)) $(keep).focus({ preventScroll: true });
 }
 const day = s => s ? s.slice(0, 10).split("-").reverse().map(Number).join("/") : "תאריך לא ידוע";
 function compare() {
