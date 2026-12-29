@@ -1,0 +1,96 @@
+{
+ "checked": "2026-12-29T18:45:34+00:00",
+ "layers": {
+  "lrt": {
+   "checked": "2026-12-29T18:45:34+00:00",
+   "official": {
+    "lrt_line": "2026-03-22",
+    "lrt_stat": "2026-11-16"
+   },
+   "changed": "2026-12-29",
+   "ok": true,
+   "count": 341,
+   "counts": {
+    "line:existing": 5,
+    "line:planned": 19,
+    "line:construction": 3,
+    "stop:planned": 281,
+    "stop:existing": 33
+   },
+   "fetched": "2026-12-29T18:45:34+00:00"
+  },
+  "metro": {
+   "checked": "2026-12-29T18:45:34+00:00",
+   "official": {
+    "metro_line": "2026-01-08",
+    "metro_stat": "2024-06-24"
+   },
+   "changed": "2026-12-29",
+   "ok": true,
+   "count": 113,
+   "counts": {
+    "line:planned": 4,
+    "stop:planned": 109
+   },
+   "fetched": "2026-12-29T18:45:34+00:00"
+  },
+  "rail": {
+   "checked": "2026-12-29T18:45:34+00:00",
+   "official": {
+    "rail_stat": "2026-07-12",
+    "rail_strat_station": "2021-03-07"
+   },
+   "changed": "2026-12-29",
+   "ok": true,
+   "count": 214,
+   "counts": {
+    "line:planned": 16,
+    "line:existing": 35,
+    "line:approved": 33,
+    "line:construction": 1,
+    "stop:existing": 72,
+    "stop:construction": 6,
+    "stop:planned": 48,
+    "stop:unknown": 3
+   },
+   "fetched": "2026-12-29T18:45:34+00:00",
+   "notes": [
+    "9 מסילות היסטוריות לא מוצגות",
+    "9 תחנות מהתכנית האסטרטגית לא מוצגות, כי יש תחנה פעילה או בבנייה עד 600 מ' מהן"
+   ]
+  },
+  "brt": {
+   "checked": "2026-12-29T18:45:34+00:00",
+   "official": {
+    "brt_line": "2026-03-19"
+   },
+   "ok": false,
+   "error": "AttributeError: 'list' object has no attribute 'get'"
+  },
+  "busway": {
+   "checked": "2026-12-29T18:45:34+00:00",
+   "official": {
+    "nataz_kayam": "2026-12-07",
+    "nataz_planned": "2026-07-22"
+   },
+   "ok": false,
+   "error": "AttributeError: 'list' object has no attribute 'get'"
+  },
+  "fast": {
+   "checked": "2026-12-29T18:45:34+00:00",
+   "official": {
+    "fast_lanes": "2026-06-25"
+   },
+   "changed": "2026-12-29",
+   "ok": true,
+   "count": 13,
+   "counts": {
+    "line:existing": 5,
+    "line:planned": 1,
+    "line:unknown": 1,
+    "line:construction": 6
+   },
+   "fetched": "2026-12-29T18:45:34+00:00"
+  }
+ }
+}
