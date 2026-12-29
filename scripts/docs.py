@@ -46,10 +46,10 @@ def main():
     def save(x):
         d = x.get("documentsSet") or {}; m = re.match(r"\s*(\d\d)/(\d\d)/(\d\d)", x.get("statusDate") or "")
         row = {"t": [doc(d["takanon"])] if d.get("takanon") else [], "s": [doc(y) for y in d.get("tasritim") or []], "n": [doc(y) for y in d.get("nispachim") or []], "z": [doc(d["mmg"])] if d.get("mmg") else [], "at": today.isoformat()}
-        k = norm(x["planNumber"]); old = {y[1]: y[3] for c in "tsnz" for y in plans.get(k, {}).get(c, []) if len(y) > 3 and y[3] == 1}
+        k = norm(x["planNumber"]); old = {y[1]: y[3:] for c in "tsnz" for y in plans.get(k, {}).get(c, []) if len(y) > 3}
         for c in "tsnz":
             for y in row[c]:
-                if y[1] in old: y.append(1)   # קובץ שנמצא חסר נבדק שוב
+                if y[1] in old: y.extend(old[y[1]])
         if any(row[c] for c in "tsnz") or k not in plans: plans[k] = row
     try:
         b = today
@@ -73,6 +73,10 @@ def main():
 def check(plans):
     """האם הקובץ באמת קיים: באתר הרשות יש קישורים לקבצים שלא הועלו. בקשת HEAD בלבד, בלי הורדה."""
     n = bad = fails = 0; todo = [y for c in ("t", "s", "z", "n") for v in sorted(plans.values(), key=lambda v: str(v.get("at")), reverse=True) for y in v[c] if len(y) < 4]
+    # קובץ שנמצא חסר נבדק שוב אחרי 14 יום, עד 15 בלילה
+    limit = (dt.date.today() - dt.timedelta(days=14)).isoformat()
+    again = [y for v in plans.values() for c in "tszn" for y in v[c] if len(y) > 3 and y[3] == 0 and (len(y) < 5 or y[4] <= limit)]
+    k = min(len(again), 15); todo = again[:k] + todo
     for y in todo[:FILES_BUDGET]:
         try: r = S.head(BASE + "/".join(requests.utils.quote(p) for p in y[1].split("/")), timeout=30)
         except requests.RequestException:
@@ -81,7 +85,7 @@ def check(plans):
             time.sleep(60); continue
         if r.status_code in (401, 403, 429): raise Blocked(f"HTTP {r.status_code}")
         fails = 0
-        if r.status_code in (200, 404): y.append(1 if r.status_code == 200 else 0); n += 1; bad += r.status_code == 404
+        if r.status_code in (200, 404): y[3:] = [1] if r.status_code == 200 else [0, dt.date.today().isoformat()]; n += 1; bad += r.status_code == 404
         time.sleep(2)
     print("קבצים שנבדקו", n, "חסרים", bad, "נותרו", len(todo) - n)
 
