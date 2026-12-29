@@ -5,16 +5,16 @@
 """
 import datetime as dt, gzip, json, os, pathlib, re, sys, time, requests
 API = "https://apps.land.gov.il/TabaSearch/api//SerachPlans/GetPlans"
-OUT = pathlib.Path("docs_out"); BUDGET = int(os.environ.get("BUDGET", "110")); RECENT, START, CAP = 45, dt.date(2011, 1, 1), 150
+OUT = pathlib.Path("docs_out"); BUDGET = int(os.environ.get("BUDGET", "120")); RECENT, START, CAP = 45, dt.date(2011, 1, 1), 150
 S = requests.Session(); S.headers["User-Agent"] = "building-plans-map/1.0 (+https://github.com/danielkhafi/building-plans)"
 class Blocked(Exception): pass
-used = 0
+used = errors = 0
 
 def ask(a, b):
     global used
     used += 1; time.sleep(3)
     iso = lambda d: d.isoformat() + "T00:00:00.000Z"
-    r = S.post(API, json={"planNumber": "", "gush": "", "chelka": "", "statuses": [8], "planTypes": None, "fromStatusDate": iso(a), "toStatusDate": iso(b), "planTypesUsed": False}, timeout=180)
+    r = S.post(API, json={"planNumber": "", "gush": "", "chelka": "", "statuses": [8], "planTypes": None, "fromStatusDate": iso(a), "toStatusDate": iso(b), "planTypesUsed": False}, timeout=120)
     if r.status_code in (401, 403, 429): raise Blocked(f"HTTP {r.status_code}")
     r.raise_for_status()
     if "json" not in r.headers.get("content-type", ""): raise Blocked("התקבל דף במקום נתונים")
@@ -22,7 +22,14 @@ def ask(a, b):
 
 def span(a, b, save):
     """כל התוכניות בין שני תאריכים. תוצאה שהגיעה למגבלה מפוצלת, כדי שלא יחסרו תוכניות."""
-    p = ask(a, b)
+    global errors
+    try: p = ask(a, b)
+    except (requests.HTTPError, requests.Timeout) as e:   # עומס בשרת: ממתינים ומבקשים פחות. אחרי 6 תקלות עוצרים
+        errors += 1; print("תקלה", a, b, getattr(e.response, "status_code", "timeout"))
+        if errors > 6: raise
+        time.sleep(45)
+        if a < b: m = a + (b - a) // 2; span(a, m, save); span(m + dt.timedelta(1), b, save); return
+        p = ask(a, b)
     if len(p) >= CAP and a < b:
         m = a + (b - a) // 2; span(a, m, save); span(m + dt.timedelta(1), b, save); return
     if len(p) >= CAP: print("יום עם יותר מ-150 תוכניות", a)
@@ -42,10 +49,10 @@ def main():
         if any(row[c] for c in "tsnz") or k not in plans: plans[k] = row
     try:
         b = today
-        while b > today - dt.timedelta(RECENT): a = b - dt.timedelta(6); span(a, b, save); b = a - dt.timedelta(1)
+        while b > today - dt.timedelta(RECENT): a = b - dt.timedelta(3); span(a, b, save); b = a - dt.timedelta(1)
         cur = dt.date.fromisoformat(db["done"]) - dt.timedelta(1) if db["done"] else b
         while cur >= START and used < BUDGET:
-            a = max(START, cur - dt.timedelta(6)); span(a, cur, save); db["done"] = a.isoformat(); cur = a - dt.timedelta(1)
+            a = max(START, cur - dt.timedelta(3)); span(a, cur, save); db["done"] = a.isoformat(); cur = a - dt.timedelta(1)
     except Blocked as e: err = f"האתר חסם את הגישה: {e}"
     except requests.RequestException as e: err = f"תקלת רשת: {type(e).__name__}"
     print("בקשות", used, "תוכניות", len(plans), "הושלם אחורה עד", db["done"], err or "")
