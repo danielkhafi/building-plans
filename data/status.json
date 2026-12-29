@@ -1,8 +1,8 @@
 {
- "checked": "2026-12-29T18:45:34+00:00",
+ "checked": "2026-12-29T18:47:41+00:00",
  "layers": {
   "lrt": {
-   "checked": "2026-12-29T18:45:34+00:00",
+   "checked": "2026-12-29T18:47:41+00:00",
    "official": {
     "lrt_line": "2026-03-22",
     "lrt_stat": "2026-11-16"
@@ -17,10 +17,10 @@
     "stop:planned": 281,
     "stop:existing": 33
    },
-   "fetched": "2026-12-29T18:45:34+00:00"
+   "fetched": "2026-12-29T18:47:41+00:00"
   },
   "metro": {
-   "checked": "2026-12-29T18:45:34+00:00",
+   "checked": "2026-12-29T18:47:41+00:00",
    "official": {
     "metro_line": "2026-01-08",
     "metro_stat": "2024-06-24"
@@ -32,10 +32,10 @@
     "line:planned": 4,
     "stop:planned": 109
    },
-   "fetched": "2026-12-29T18:45:34+00:00"
+   "fetched": "2026-12-29T18:47:41+00:00"
   },
   "rail": {
-   "checked": "2026-12-29T18:45:34+00:00",
+   "checked": "2026-12-29T18:47:41+00:00",
    "official": {
     "rail_stat": "2026-07-12",
     "rail_strat_station": "2021-03-07"
@@ -53,31 +53,50 @@
     "stop:planned": 48,
     "stop:unknown": 3
    },
-   "fetched": "2026-12-29T18:45:34+00:00",
+   "fetched": "2026-12-29T18:47:41+00:00",
    "notes": [
     "9 מסילות היסטוריות לא מוצגות",
     "9 תחנות מהתכנית האסטרטגית לא מוצגות, כי יש תחנה פעילה או בבנייה עד 600 מ' מהן"
    ]
   },
   "brt": {
-   "checked": "2026-12-29T18:45:34+00:00",
+   "checked": "2026-12-29T18:47:41+00:00",
    "official": {
     "brt_line": "2026-03-19"
    },
-   "ok": false,
-   "error": "AttributeError: 'list' object has no attribute 'get'"
+   "ok": true,
+   "changed": "2026-12-29",
+   "count": 19,
+   "counts": {
+    "line:planned": 15,
+    "line:construction": 4
+   },
+   "fetched": "2026-12-29T18:47:41+00:00",
+   "copy": "2026-10-01"
   },
   "busway": {
-   "checked": "2026-12-29T18:45:34+00:00",
+   "checked": "2026-12-29T18:47:41+00:00",
    "official": {
     "nataz_kayam": "2026-12-07",
     "nataz_planned": "2026-07-22"
    },
-   "ok": false,
-   "error": "AttributeError: 'list' object has no attribute 'get'"
+   "ok": true,
+   "changed": "2026-12-29",
+   "count": 4465,
+   "counts": {
+    "line:existing": 1007,
+    "line:planned": 3352,
+    "line:construction": 105,
+    "line:unknown": 1
+   },
+   "fetched": "2026-12-29T18:47:41+00:00",
+   "copy": "2026-10-01",
+   "notes": [
+    "99 נתיבים שבוטלו לא מוצגים"
+   ]
   },
   "fast": {
-   "checked": "2026-12-29T18:45:34+00:00",
+   "checked": "2026-12-29T18:47:41+00:00",
    "official": {
     "fast_lanes": "2026-06-25"
    },
@@ -90,7 +109,7 @@
     "line:unknown": 1,
     "line:construction": 6
    },
-   "fetched": "2026-12-29T18:45:34+00:00"
+   "fetched": "2026-12-29T18:47:41+00:00"
   }
  }
 }
