@@ -215,7 +215,7 @@ function details(p) {
   if (p.quant.length) for (const q of p.quant) row(q.label, num(q.value)); else row("יחידות ושטחים", "לא צוינו במקור");
   row("מטרה", p.goals);
   const box = el("div", {}, dl);
-  box.append(p.url ? el("a", { className: "open", href: p.url, target: "_blank", rel: "noopener", textContent: 'פתיחה במבא"ת' }) : el("p", { className: "muted", textContent: "אין קישור במקור" }));
+  box.append(p.url ? el("a", { className: "open", href: p.url, target: "_blank", rel: "noopener", textContent: 'פתיחה במבא"ת' }) : el("p", { className: "muted", textContent: "אין קישור במקור" }), window.Docs.section(p));
   return box;
 }
 function render() {
