@@ -40,7 +40,7 @@ def table(name):
 def archived(dataset):
     """הקובץ האחרון ששמור בארכיון. מחזיר גם מתי נקלט."""
     v = get(f"{OVER}/api/v1/datasets/{dataset}/versions").json()
-    for x in sorted(v.get("items") or v.get("versions") or v, key=lambda x: -x["version_number"]):
+    for x in sorted(v if isinstance(v, list) else v.get("items") or v.get("versions") or [], key=lambda x: -x["version_number"]):
         for r in x.get("resources") or []:
             if r["name"] == "_geojson":
                 b = get(r["download_url"]).content
