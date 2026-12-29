@@ -135,7 +135,7 @@ function paint() {
   if (!map || !map.getSource("walk")) return; const on = S.open && S.res;
   map.getSource("walk").setData({ type: "FeatureCollection", features: on ? [...S.res.areas].reverse() : [] });
   map.getSource("walkp").setData({ type: "FeatureCollection", features: on ? S.res.pois.filter(p => S.show.has(p.c)).map(p => ({ type: "Feature", geometry: { type: "Point", coordinates: p.at }, properties: { color: DOT[p.c], name: p.name, c: p.c, t: p.t } })) : [] });
-  for (const l of ["plans-f", "plans-l"]) if (map.getLayer(l)) map.setLayoutProperty(l, "visibility", S.open ? "none" : "visible");
+  for (const l of ["plans-f", "plans-l", "area-f", "area-l"]) if (map.getLayer(l)) map.setLayoutProperty(l, "visibility", S.open ? "none" : "visible");
 }
 function hits(pt) {
   if (!S.open || !map || !map.getLayer("walk-p")) return [];
