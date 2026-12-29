@@ -104,33 +104,42 @@ def to_line(p, g):
             ax, ay, bx, by = (a[0] - p[0]) * k, a[1] - p[1], (b[0] - p[0]) * k, b[1] - p[1]; dx, dy = bx - ax, by - ay; q = dx * dx + dy * dy
             t = 0 if not q else max(0, min(1, -(ax * dx + ay * dy) / q)); best = min(best, math.hypot(ax + t * dx, ay + t * dy) * 111195)
     return best
-def platforms():
-    res = get(GOV, id="bus_stops").json()["result"]["resources"]; rid = next(r["id"] for r in res if r.get("datastore_active"))
-    d = get(GOV.replace("package_show", "datastore_search"), resource_id=rid, limit=2000, filters=json.dumps({"StationTypeName": "רכבת קלה"}, ensure_ascii=False)).json()["result"]
-    return [[float(r["Long"]), float(r["Lat"])] for r in d["records"] if r.get("Long") and r.get("Lat")]
+def store(name):
+    """טבלה מלאה מה-API הרשמי של data.gov.il."""
+    res = get(GOV, id=name).json()["result"]["resources"]; rid = next(r["id"] for r in res if r.get("datastore_active"))
+    d = get(GOV.replace("package_show", "datastore_search"), resource_id=rid, limit=5000).json()["result"]
+    if len(d["records"]) != d["total"]: raise ValueError(f"{name}: התקבלו {len(d['records'])} מתוך {d['total']}")
+    return d["records"]
 
 # ---------- שכבות ----------
 def lrt():
-    LINE = [("קיים", EX), ("ביצוע", CO), ("תכנון", PL)]
-    lines = table("append_lrt_line_2c1dcc6b"); out = []; by = {}
+    """הקובץ הארצי מתעדכן באיחור, ולכן מה שפעיל נקבע לפי שני מאגרי "הרשת הפעילה" של משרד התחבורה."""
+    LINE = [("קיים", EX), ("ביצוע", CO), ("תכנון", PL)]; same = lambda t: t.replace("וו", "ו")
+    active, tracks = store("lrt_stations_area"), {same(pick(r, "RAILNAME")) for r in store("lrt_track_segments") if pick(r, "STATUS") == "מסילה קיימת"}
+    if len(active) < 50: raise ValueError(f"רק {len(active)} תחנות פעילות במקור")
+    out, by, opened, swapped, doubt = [], {}, 0, 0, 0
+    lines = table("append_lrt_line_2c1dcc6b")
     for f in lines:
         p = f["properties"]; raw = pick(p, "STATUS"); raw = "תכנון מפורט" if raw == "תכנון מפור" else raw   # המקור קוטע ל-10 תווים
-        out.append(feat(f["geometry"], "line", cls(raw, LINE), raw, n=(lambda n: n if n.startswith("קו") else "הקו " + n)(pick(p, "NAME")), a=pick(p, "MTR_AREA"), d=" - ".join(x for x in (pick(p, "START_"), pick(p, "DESTNATION")) if x), m=month(pick(p, "YEARMONTH"))))
-        if raw != "קיים": by.setdefault((pick(p, "NAME"), pick(p, "MTR_AREA")), set()).add(raw)
-    # במאגר התחנות יש תחנות של קו פעיל שעדיין מסומנות "מתוכננת". מתקנים רק אם שני מקורות רשמיים
-    # מסכימים: התחנה על קו באותו שם שמסומן "קיים", ויש לידה רציף רכבת קלה במאגר תחנות התחבורה הציבורית.
-    active, fixed, doubt = platforms(), 0, 0
+        ends = [same(pick(p, "START_")), same(pick(p, "DESTNATION"))]; st, x = cls(raw, LINE), ""
+        if st != EX and all(ends) and any(all(e in t for e in ends) for t in tracks): st, x = EX, "מופיע כמסילה קיימת במאגר הרשת הפעילה"; opened += 1
+        out.append(feat(f["geometry"], "line", st, raw, n=(lambda n: n if n.startswith("קו") else "הקו ה" + n)(pick(p, "NAME")), a=pick(p, "MTR_AREA"), d=" - ".join(e for e in (pick(p, "START_"), pick(p, "DESTNATION")) if e), m=month(pick(p, "YEARMONTH")), x=x))
+        if st != EX: by.setdefault((pick(p, "NAME"), pick(p, "MTR_AREA")), set()).add(raw)
+    pts = []
+    for r in active:
+        q = list(ITM.transform(float(r["X"]), float(r["Y"]))); pts.append(q); y = pick(r, "YEAROPEN")
+        out.append(feat({"type": "Point", "coordinates": q}, "stop", EX, "תחנה ברשת הפעילה", n=pick(r, "STATIONN"), l="אדום", a="מטרופולין " + pick(r, "METROPOLIN"), o=f"נפתחה ב-{y}" if y else "", m="/".join(pick(r, "D_UPDATE").split("/")[1:]).lstrip("0")))
     for f in table("append_lrt_stat_b4aacea3_b2ca8ac5"):
-        p = f["properties"]; raw = pick(p, "STATUS"); st = by.get((pick(p, "LINE"), pick(p, "MTR_AREA")), set())
-        if raw == "מתוכננת":
-            pt = flat(fix(f["geometry"]["coordinates"]))[0]
-            on = [g for g in lines if pick(g["properties"], "STATUS") == "קיים" and pick(g["properties"], "NAME") == pick(p, "LINE") and pick(g["properties"], "MTR_AREA") == pick(p, "MTR_AREA")]
-            if on and min(to_line(pt, g["geometry"]) for g in on) < 60:
-                ok = any(metres(pt, q) < 200 for q in active); fixed += ok; doubt += not ok
-                out.append(feat(f["geometry"], "stop", EX if ok else UN, "מתוכננת, אבל על קו פעיל", n=pick(p, "STAT_NAME"), l=pick(p, "LINE"), a=pick(p, "MTR_AREA"), m=month(pick(p, "YEARMONTH")),
-                    x="סומנה כקיימת לפי מאגר תחנות התחבורה הציבורית" if ok else "לא נמצא אישור שהתחנה פעילה")); continue
-        out.append(feat(f["geometry"], "stop", cls(raw, [("קיימת", EX), ("מתוכננת", PL)]), raw, n=pick(p, "STAT_NAME"), l=pick(p, "LINE"), a=pick(p, "MTR_AREA"), m=month(pick(p, "YEARMONTH")), x=f"סטטוס הקו במקור: {next(iter(st))}" if raw == "מתוכננת" and len(st) == 1 else ""))
-    return out, {"notes": [f"{fixed} תחנות מסומנות במקור כמתוכננות, אבל מוצגות כקיימות: הן על קו פעיל ומופיעות במאגר תחנות התחבורה הציבורית"] + ([f"{doubt} תחנות על קו פעיל מוצגות כלא ידוע"] if doubt else [])}
+        p = f["properties"]; raw = pick(p, "STATUS"); key = (pick(p, "LINE"), pick(p, "MTR_AREA")); pt = flat(fix(f["geometry"]["coordinates"]))[0]
+        red = raw == "קיימת" or "אדום" in key[0].split("_")
+        if red and min(metres(pt, q) for q in pts) < 200: swapped += raw != "קיימת"; continue   # כבר מוצגת מהמאגר הפעיל
+        st, s_, x = by.get(key, set()), cls(raw, [("קיימת", EX), ("מתוכננת", PL)]), ""
+        on = [g for g in lines if pick(g["properties"], "STATUS") == "קיים" and (pick(g["properties"], "NAME"), pick(g["properties"], "MTR_AREA")) == key]
+        if raw != "קיימת" and on and min(to_line(pt, g["geometry"]) for g in on) < 60: s_, x = UN, "על קו פעיל, אבל לא מופיעה במאגר הרשת הפעילה"; doubt += 1
+        elif raw == "קיימת": s_, x = UN, "לא מופיעה במאגר הרשת הפעילה"; doubt += 1
+        elif len(st) == 1: x = f"סטטוס הקו במקור: {next(iter(st))}"
+        out.append(feat(f["geometry"], "stop", s_, raw, n=pick(p, "STAT_NAME"), l=key[0], a=key[1], m=month(pick(p, "YEARMONTH")), x=x))
+    return out, {"notes": [f"{len(active)} התחנות הקיימות הן לפי מאגר הרשת הפעילה. {swapped} מהן ו-{opened} קווים עדיין מסומנים כמתוכננים בקובץ הארצי"] + ([f"{doubt} תחנות מסומנות כלא ידוע בגלל סתירה בין המאגרים"] if doubt else [])}
 def metro():
     raw = "מתוכנן (לפי תיאור המאגר)"; out = []
     for f in table("append_metro_line_90b23bd7"):
@@ -178,7 +187,7 @@ def fast():
     return out, {}
 
 LAYERS = {  # שם: (פונקציה, מאגרים רשמיים לתאריך, קישור לשכבה)
-    "lrt": (lrt, ["lrt_line", "lrt_stat"]), "metro": (metro, ["metro_line", "metro_stat"]), "rail": (rail, ["rail_stat", "rail_strat_station"]),
+    "lrt": (lrt, ["lrt_line", "lrt_stat", "lrt_stations_area"]), "metro": (metro, ["metro_line", "metro_stat"]), "rail": (rail, ["rail_stat", "rail_strat_station"]),
     "brt": (brt, ["brt_line"]), "busway": (busway, ["nataz_kayam", "nataz_planned"]), "fast": (fast, ["fast_lanes"])}
 
 def main():
