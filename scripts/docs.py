@@ -7,7 +7,7 @@ import datetime as dt, gzip, json, os, pathlib, re, sys, time, requests
 API = "https://apps.land.gov.il/TabaSearch/api//SerachPlans/GetPlans"
 OUT = pathlib.Path("docs_out"); BUDGET = int(os.environ.get("BUDGET", "60")); RECENT, START, CAP = 45, dt.date(2011, 1, 1), 150
 S = requests.Session(); S.headers["User-Agent"] = "building-plans-map/1.0 (+https://github.com/danielkhafi/building-plans)"
-BASE, FILES_BUDGET = "https://apps.land.gov.il/IturTabotData/", int(os.environ.get("FILES", "9000"))
+BASE, FILES_BUDGET = "https://apps.land.gov.il/IturTabotData/", int(os.environ.get("FILES", "900"))
 class Blocked(Exception): pass
 used = errors = 0
 
@@ -72,16 +72,17 @@ def main():
     (OUT / "meta.json").write_text(json.dumps({"checked": db["checked"], "from": db["done"] or b.isoformat(), "count": len(plans), "docs": sum(any(v[c] for c in "tsnz") for v in plans.values()), "shards": sorted(by), "error": err}, ensure_ascii=False), "utf-8")
 def check(plans):
     """האם הקובץ באמת קיים: באתר הרשות יש קישורים לקבצים שלא הועלו. בקשת HEAD בלבד, בלי הורדה."""
-    n = bad = fails = 0; todo = [y for c in ("t", "s", "z", "n") for v in plans.values() for y in v[c] if len(y) < 4]
+    n = bad = fails = 0; todo = [y for c in ("t", "s", "z", "n") for v in sorted(plans.values(), key=lambda v: str(v.get("at")), reverse=True) for y in v[c] if len(y) < 4]
     for y in todo[:FILES_BUDGET]:
         try: r = S.head(BASE + "/".join(requests.utils.quote(p) for p in y[1].split("/")), timeout=30)
         except requests.RequestException:
             fails += 1
-            if fails > 10: raise
-            time.sleep(5); continue
+            if fails >= 4: print("האתר לא עונה, ממשיכים בלילה הבא"); break
+            time.sleep(60); continue
         if r.status_code in (401, 403, 429): raise Blocked(f"HTTP {r.status_code}")
+        fails = 0
         if r.status_code in (200, 404): y.append(1 if r.status_code == 200 else 0); n += 1; bad += r.status_code == 404
-        time.sleep(.05)
+        time.sleep(2)
     print("קבצים שנבדקו", n, "חסרים", bad, "נותרו", len(todo) - n)
 
 def shard(k): m = re.match(r"(\d{3})-0*(\d+)", k); return f"{m[1]}_{int(m[2]) % 8}" if m else "x"

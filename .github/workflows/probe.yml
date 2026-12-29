@@ -1,9 +1,0 @@
-name: probe
-on: { push: { branches: [main], paths: [".github/workflows/probe.yml"] } }
-jobs:
-  run:
-    runs-on: ubuntu-latest
-    steps:
-      - run: |
-          for p in 1:takanonim/jerus/1057018 1:takanonim/telmer/5052059 1:takanonim/telmer/5052179 1:takanonim/darom/6054371 1:takanonim/merkaz/4054829 0:takanonim/haifa/3053713 0:takanonim/tzafon/2058360 0:takanonim/tzafon/2058595 0:takanonim/merkaz/4054784 0:takanonim/jerus/1056342 x:takanonim/haifa/3053130 x:takanonim/darom/6055210; do
-          echo "PROBE $p $(curl -sI -m 25 -A 'building-plans-map/1.0 (+https://github.com/danielkhafi/building-plans)' -o /dev/null -w '%{http_code}' https://apps.land.gov.il/IturTabotData/${p#*:}.pdf)"; sleep 3; done
