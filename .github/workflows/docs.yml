@@ -1,0 +1,30 @@
+name: update-docs
+on:
+  schedule:
+    - cron: "23 23 * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["scripts/docs.py", ".github/workflows/docs.yml"]
+permissions:
+  contents: write
+concurrency: update-docs
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 100
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -q requests
+      - name: האינדקס הקודם
+        run: git clone -q --depth 1 -b docs "https://github.com/${{ github.repository }}.git" docs_out && rm -rf docs_out/.git || mkdir -p docs_out
+      - run: python -u scripts/docs.py
+      - name: פרסום לענף docs, בלי היסטוריה
+        run: |
+          cd docs_out && git init -q -b docs
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          echo "אינדקס קישורים למסמכי תוכניות באתר רשות מקרקעי ישראל. הקבצים עצמם נמצאים באתר הרשות." > README.md
+          git add -A && git commit -qm "אינדקס מסמכים" && git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" docs
