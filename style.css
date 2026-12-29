@@ -63,3 +63,4 @@ dialog h2{margin:0 0 8px;font-size:23px}dialog h3{margin:14px 0 4px;font-size:17
 .cmp thead th{color:var(--ink);font-weight:650;vertical-align:top}.cmp .link{display:block;min-height:32px;padding:0;font-size:14px}.cmp .best{font-weight:750;color:#0b6b3a}.scroll{overflow-x:auto}
 
 .docs{border-top:1px solid var(--line);padding:10px 0 14px}.docs h3{margin:0 0 6px;font-size:17px}.docs ul{margin:0;padding:0;list-style:none}#list .docs li{padding:0;border:0}.docs li a{display:inline-block;padding:5px 0}.docs li small{color:var(--soft);font-size:13px}.dg{padding:5px 0}.docs p{margin:2px 0 6px}
+.docs .gone{color:var(--soft);display:inline-block;padding:5px 0}

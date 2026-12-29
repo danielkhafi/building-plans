@@ -22,6 +22,7 @@ const day = s => s ? s.slice(0, 10).split("-").reverse().map(Number).join("/") :
 const href = p => FILES + p.split("/").map(encodeURIComponent).join("/");
 function link(d, name) {
   const ext = d[1].split(".").pop().toUpperCase();
+  if (d[3] === 0) return el("li", {}, el("span", { className: "gone", textContent: `${name || d[0] || "מסמך"}: הקובץ חסר באתר הרשות` }));
   return el("li", {}, el("a", { href: href(d[1]), target: "_blank", rel: "noopener", textContent: name || d[0] || "מסמך" }), el("small", { textContent: ` ${ext}` }));
 }
 function group(title, items, none, name) { return el("div", { className: "dg" }, el("b", { textContent: title }), items.length ? el("ul", {}, ...items.map(d => link(d, name && name(d)))) : el("p", { className: "muted", textContent: none })); }
@@ -43,6 +44,7 @@ function section(p) {
     body.replaceChildren(...[group("הוראות התוכנית", row.t, "לא נמצא", () => "הוראות התוכנית"), group("תשריט", row.s, "לא נמצא"), group(GROUPS[0][0], bui, "לא נמצא"), group(GROUPS[1][0], tra, "לא נמצא"), group("חתכים", cuts, "לא נמצא מסמך חתכים נפרד"), more,
       group("קובצי מיפוי להורדה", row.z, "לא נמצאו", d => 'קובצי ממ"ג' + ((/[\d.]+ [KM]B/.exec(d[0]) || [""])[0].replace(/([\d.]+) (.B)/, (x, n, u) => ` (${Math.round(n * 10) / 10} ${u === "MB" ? 'מ"ב' : 'ק"ב'})`))),
       row.z.length ? el("p", { className: "muted", textContent: "קובץ ZIP. בקבצים שנבדקו יש קו כחול בפורמט SHP ותשריט מעוגן כתמונה, בלי DWG." }) : null,
+      ["t", "s", "n"].some(k => row[k].some(x => x[3] === 0)) ? fallback(p) : null,
       el("p", { className: "muted", textContent: `מקור: רשות מקרקעי ישראל, נבדק ב-${day(row.at)}. הקבצים נפתחים בלשונית חדשה, כי הרשות לא מאפשרת להציג אותם בתוך אתרים אחרים. הנוסח הקובע נמצא במבא"ת.` })].filter(Boolean));
   }).catch(() => body.replaceChildren(el("p", { className: "warn", textContent: "אינדקס המסמכים לא זמין כרגע." }), fallback(p)));
   return box;
