@@ -4,7 +4,7 @@
 מוסדות חינוך: משרד החינוך. תחנות: משרד התחבורה. שניהם מה-API של data.gov.il.
 גובה: Copernicus DEM GLO-30 (מודל פני שטח, מוחלק כדי להקטין השפעת מבנים).
 """
-import collections, datetime as dt, gzip, json, math, pathlib, shutil, sys, urllib.request
+import collections, datetime as dt, gzip, json, math, pathlib, shutil, sys, time, urllib.error, urllib.request
 import numpy as np, osmium, rasterio
 from scipy import ndimage
 sys.path.insert(0, str(pathlib.Path(__file__).parent))
@@ -14,6 +14,16 @@ OUT = pathlib.Path("walk_out"); PBF = "israel.osm.pbf"; STEP, Q = 0.02, 1e6
 URL = "https://download.geofabrik.de/asia/israel-and-palestine-latest.osm.pbf"
 NO = {"motorway", "motorway_link", "construction", "proposed", "raceway", "bus_guideway", "busway", "escape", "corridor", "elevator", "platform", "abandoned", "razed", "no", "rest_area", "services", "planned", "disused"}
 FOOT = {"yes", "designated", "permissive", "destination"}
+
+def fetch(url, path):
+    """הורדה עם 5 ניסיונות. קובץ שלא קיים (404) לא מנסים שוב."""
+    for i in range(5):
+        try: return urllib.request.urlretrieve(url, path)
+        except urllib.error.HTTPError as e:
+            if e.code == 404 or i == 4: raise
+        except (urllib.error.URLError, urllib.error.ContentTooShortError, ConnectionError, TimeoutError):
+            if i == 4: raise
+        time.sleep(20 * (i + 1))
 
 def walkable(t):
     h, foot = t.get("highway"), t.get("foot")
@@ -39,7 +49,7 @@ class Dem:
         for y in range(29, 34):
             for x in (34, 35):
                 n = f"Copernicus_DSM_COG_10_N{y:02d}_00_E{x:03d}_00_DEM"
-                try: urllib.request.urlretrieve(f"https://copernicus-dem-30m.s3.amazonaws.com/{n}/{n}.tif", n + ".tif")
+                try: fetch(f"https://copernicus-dem-30m.s3.amazonaws.com/{n}/{n}.tif", n + ".tif")
                 except Exception as e: print("dem", n, e); continue
                 with rasterio.open(n + ".tif") as r: a = r.read(1).astype("float32"); s.g[(x, y)] = (a, r.bounds)
         # אחוזון נמוך בחלון של כ-90 מ' ואז החלקה: קירוב לקרקע בין מבנים
@@ -66,7 +76,7 @@ def thin(p, tol):
     return sorted(keep)
 
 def main():
-    urllib.request.urlretrieve(URL, PBF)
+    fetch(URL, PBF)
     stamp = osmium.io.Reader(PBF).header().get("osmosis_replication_timestamp") or ""
     ways, use, pois = [], collections.Counter(), []
     for o in osmium.FileProcessor(PBF).with_locations().with_areas().with_filter(osmium.filter.KeyFilter("highway", "amenity", "shop", "leisure", "healthcare")):
@@ -130,7 +140,9 @@ def main():
                 p = [(x[1], x[2]) for x in r[s:i + 1]]; p = [p[j] for j in thin(p, 1.8e-5)]; chains.append((p, fl)); s = i
     del ways, use
     n = sum(len(c[0]) for c in chains); lon = np.fromiter((p[0] for c in chains for p in c[0]), "float64", n); lat = np.fromiter((p[1] for c in chains for p in c[0]), "float64", n)
-    z = Dem().at(lon, lat); print("chains", len(chains), "vertices", n, "no height", int(np.isnan(z).sum()))
+    z = Dem().at(lon, lat); print("no height", float(np.isnan(z).mean()))
+    if np.isnan(z).mean() > .02: raise SystemExit("חסר גובה, לא מפרסמים")
+    print("chains", len(chains), "vertices", n, "no height", int(np.isnan(z).sum()))
     tiles = collections.defaultdict(lambda: {"c": [], "s": [], "p": []}); at = 0
     for p, fl in chains:
         h = z[at:at + len(p)]; at += len(p); cur, key = None, None
