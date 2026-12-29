@@ -1,0 +1,28 @@
+name: update-walk
+on:
+  schedule:
+    - cron: "41 1 * * 0"
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["scripts/walk.py", ".github/workflows/walk.yml"]
+permissions:
+  contents: write
+concurrency: update-walk
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -q requests pyproj osmium numpy scipy rasterio
+      - run: python -u scripts/walk.py
+      - name: פרסום לענף walk, בלי היסטוריה
+        run: |
+          cd walk_out && git init -q -b walk
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          echo "נתוני הליכתיות. © התורמים ל-OpenStreetMap, ODbL 1.0. מוסדות חינוך: משרד החינוך. תחנות: משרד התחבורה. גובה: © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018, Copernicus DEM." > README.md
+          git add -A && git commit -qm "נתוני הליכתיות" && git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" walk
