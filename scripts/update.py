@@ -123,7 +123,7 @@ def lrt():
         p = f["properties"]; raw = pick(p, "STATUS"); raw = "תכנון מפורט" if raw == "תכנון מפור" else raw   # המקור קוטע ל-10 תווים
         ends = [same(pick(p, "START_")), same(pick(p, "DESTNATION"))]; st, x = cls(raw, LINE), ""
         if st != EX and all(ends) and any(all(e in t for e in ends) for t in tracks): st, x = EX, "מופיע כמסילה קיימת במאגר הרשת הפעילה"; opened += 1
-        out.append(feat(f["geometry"], "line", st, raw, n=(lambda n: n if n.startswith("קו") else "הקו ה" + n)(pick(p, "NAME")), a=pick(p, "MTR_AREA"), d=" - ".join(e for e in (pick(p, "START_"), pick(p, "DESTNATION")) if e), m=month(pick(p, "YEARMONTH")), x=x))
+        out.append(feat(f["geometry"], "line", st, raw, n=(lambda n: n if n.startswith("קו") else "קו " + n)(pick(p, "NAME")), a=pick(p, "MTR_AREA"), d=" - ".join(e for e in (pick(p, "START_"), pick(p, "DESTNATION")) if e), m=month(pick(p, "YEARMONTH")), x=x))
         if st != EX: by.setdefault((pick(p, "NAME"), pick(p, "MTR_AREA")), set()).add(raw)
     pts = []
     for r in active:

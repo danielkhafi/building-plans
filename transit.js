@@ -40,7 +40,7 @@ async function live(t) {
   return out.map(f => {
     const p = f.properties, c = k => String(p[k] ?? "").trim(), s = roadStatus(c("TypeRoadtx"), c("Status"));
     if (!s || !f.geometry) return null;
-    const g = f.geometry.type === "MultiPoint" ? { type: "Point", coordinates: f.geometry.coordinates[0] } : f.geometry, no = c("Road_No");
+    const g = f.geometry.type === "MultiPoint" ? { type: "Point", coordinates: f.geometry.coordinates[0] } : f.geometry, no = /^(לא נמצא|0)?$/.test(c("Road_No")) ? "" : c("Road_No");
     return { type: "Feature", geometry: g, properties: { k: t.id === "inter" ? "stop" : "line", s, r: c("TypeRoadtx") || "אין סוג במקור", n: t.id === "inter" ? no || "מחלף ללא שם במקור" : no ? (/^\d/.test(no) ? "כביש " + no : no) : "כביש ללא מספר במקור", d: [c("Tochnit_Nu"), c("Status")].filter(Boolean).join(", ") } };
   }).filter(Boolean);
 }
@@ -94,7 +94,7 @@ function dist(p, g) {
 }
 function nearest(id, kind, future) {
   let b = null;
-  for (const f of S.data[id] || []) { const p = f.properties; if (p.k !== kind || (future ? !["construction", "approved", "planned"].includes(p.s) : p.s !== "existing")) continue; const d = dist(S.at, f.geometry); if (!b || d < b.d) b = { d, f }; }
+  for (const f of S.data[id] || []) { const p = f.properties; if (p.k !== kind || !(future ? ["construction", "approved", "planned"] : id === "inter" ? ["existing", "unknown"] : ["existing"]).includes(p.s)) continue; const d = dist(S.at, f.geometry); if (!b || d < b.d) b = { d, f }; }
   return b;
 }
 const metres = d => d < 1000 ? Math.max(10, Math.round(d / 10) * 10) + " מ'" : (d / 1000).toLocaleString("he-IL", { maximumFractionDigits: 1 }) + ' ק"מ';
@@ -118,7 +118,7 @@ function near(t) {
   if (S.err[t.id]) { const b = el("button", { type: "button", textContent: "ניסיון נוסף" }); b.onclick = () => { load(t.id); render(); }; box.append(el("p", { className: "warn", textContent: "הנתונים לא נטענו: " + S.err[t.id] }), b); return box; }
   if (!S.data[t.id]) { box.append(el("p", { className: "muted", textContent: "טוען" })); return box; }
   if (t.stop) {
-    if (t.id !== "metro") box.append(rowFor(t.id, t.stop + (t.id === "inter" ? " קיים" : " קיימת"), nearest(t.id, "stop", false)));
+    if (t.id !== "metro") box.append(rowFor(t.id, t.id === "inter" ? "מחלף קיים או לא ידוע" : t.stop + " קיימת", nearest(t.id, "stop", false)));
     box.append(rowFor(t.id, t.stop + (t.id === "inter" ? " עתידי" : " עתידית"), nearest(t.id, "stop", true)));
     if (t.id !== "inter") box.append(rowFor(t.id, "תוואי עתידי", nearest(t.id, "line", true)));
   } else { if (t.id !== "brt") box.append(rowFor(t.id, "קיים", nearest(t.id, "line", false))); box.append(rowFor(t.id, "עתידי", nearest(t.id, "line", true))); }
