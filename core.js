@@ -116,7 +116,7 @@ function filter(plans, f) {
 
 let lastGeo = 0;
 async function address(q, signal) {
-  const text = q.trim().replace(/\s+/g, " "), key = "geo3:" + text;
+  const text = q.trim().replace(/\s+/g, " "), key = "geo4:" + text;
   try { const c = JSON.parse(localStorage.getItem(key)); if (c && Date.now() - c.at < 30 * 864e5) return c.r; } catch (e) {}
   const wait = lastGeo + 1100 - Date.now(); lastGeo = Date.now() + Math.max(0, wait);   // עד בקשה אחת בשנייה
   if (wait > 0) await new Promise(r => setTimeout(r, wait));
@@ -133,6 +133,10 @@ async function address(q, signal) {
     const found = await register(text, wants, d, signal).catch(e => { if (e.name === "AbortError") throw e; return null; });
     if (found && found.length) r.splice(0, r.length, ...found);
   }
+  // אם רק תוצאה מדויקת אחת היא בעיר שהוקלדה, אין צורך לשאול
+  const plain = t => t.replace(/[^\u05d0-\u05ea0-9]+/g, " ").trim(), typed = " " + plain(text) + " ";
+  const inTown = r.filter(x => x.exact && typed.includes(" " + plain(x.label.split(",").pop()) + " "));
+  if (inTown.length === 1) r.splice(0, r.length, inTown[0]);
   if (r.length) try { localStorage.setItem(key, JSON.stringify({ at: Date.now(), r })); } catch (e) {}
   return r;
 }
@@ -140,7 +144,7 @@ async function address(q, signal) {
 /** מספר בית שחסר ב-OpenStreetMap: מרשם הכתובות דרך "גרסאות לעם", עד 3 פניות. */
 async function register(text, number, places, signal) {
   const tries = [], seen = new Set();
-  const add = (city, street) => { const k = city + "|" + street; if (city && street && street.length > 1 && !seen.has(k)) { seen.add(k); tries.push([city, street]); } };
+  const add = (city, name) => { const street = (name || "").replace(/^(שדרות|שד')\s+/, "שד "); const k = city + "|" + street; if (city && street && street.length > 1 && !seen.has(k)) { seen.add(k); tries.push([city, street]); } };
   const towns = [...new Set(places.map(x => { const a = x.address || {}; return (a.city || a.town || a.village || "").replace(/-/g, " "); }).filter(Boolean))];
   const flat = " " + text.replace(/[,\-]/g, " ").replace(/\s+/g, " ") + " ";
   const town = towns.find(t => flat.includes(" " + t + " ")) || towns[0];
