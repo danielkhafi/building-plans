@@ -152,7 +152,7 @@ def main():
     meta = {"built": dt.datetime.now(dt.timezone.utc).isoformat()[:19] + "Z", "osm": stamp[:10], "edu": edu_at, "bus": bus_at, "step": STEP, "tiles": sorted(f"{x}_{y}" for x, y in tiles), "counts": {**osm, **off}, "edu_skipped": skipped, "no_height": round(float(np.isnan(z).mean()), 4)}
     (OUT / "meta.json").write_text(json.dumps(meta, ensure_ascii=False, separators=(",", ":"))); print("tiles", len(tiles), "MB", size / 1e6)
 
-def re_school(k, st): return "בית ספר" in k or any(w in st for w in ("יסודי", "חטיבת", "חטיבה", "תיכון", "עליונה", "חט\"ב", "חט\"ע"))
+def re_school(k, st): return k in ("בית ספר", "ישיבה קטנה", "ישיבה תיכונית", "תלמוד תורה", "אולפנה")   # בלי מרכזים, חוות ומכללות
 def emit(t, key, pts, fl):
     """שרשרת: [x, y, z, dx, dy, dz, ...] ביחס לפינת האריח, במיליוניות מעלה ובדצימטרים."""
     ox, oy = key[0] * STEP, key[1] * STEP; out, px, py, pz = [], 0, 0, 0

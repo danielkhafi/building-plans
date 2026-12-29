@@ -156,5 +156,5 @@ function open() {
   render(); paint();
 }
 function search(at, label, poly) { Object.assign(S, { at, label, poly }); if (map && map.getLayer("tr-sel")) for (const l of ["tr-sel", "tr-sels"]) map.setFilter(l, ["==", ["get", "i"], -1]); render(); }
-const API = window.Transit = { init, open, search, hits, state: S, nearest, dist, roadStatus };
+const API = window.Transit = { init, open, load, names: SNAME, search, hits, state: S, nearest, dist, roadStatus };
 })();

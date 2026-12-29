@@ -8,7 +8,7 @@
 <meta name="description" content="תוכניות בנייה ותחבורה בישראל על מפה">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230b57d0'/%3E%3Cpath d='M8 23V11l8-4 8 4v12z' fill='none' stroke='%23fff' stroke-width='2.5' stroke-linejoin='round'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="vendor/maplibre-gl.css">
-<link rel="stylesheet" href="style.css?v=4">
+<link rel="stylesheet" href="style.css?v=6">
 </head>
 <body>
 <aside id="panel">
@@ -53,11 +53,13 @@
     <button type="button" id="reset">חזרה לברירת המחדל</button>
   </details>
 
-  <div class="tabs two" id="views" role="tablist" aria-label="תצוגה">
+  <div class="tabs" id="views" role="tablist" aria-label="תצוגה">
     <button type="button" role="tab" id="viewPlans" aria-selected="true">תוכניות בנייה</button>
     <button type="button" role="tab" id="viewTransit" aria-selected="false">תחבורה</button>
+    <button type="button" role="tab" id="viewWalk" aria-selected="false">הליכה</button>
   </div>
   <section id="transit" hidden></section>
+  <section id="walk" hidden></section>
   <div id="status" role="status" aria-live="polite"></div>
   <div id="bar" hidden><strong id="count"></strong><button type="button" id="xls">ייצוא לאקסל</button></div>
   <ol id="list"></ol>
@@ -92,13 +94,21 @@
     <li>המצב מתורגם מהסטטוס שבמקור, והסטטוס המקורי מוצג לידו. ערך לא ברור מסומן "לא ידוע".</li>
     <li>נתוני המקור מתעדכנים באיחור. קו שמסומן "בתכנון" יכול להיות כבר בביצוע.</li>
     <li>כבישים ומחלפים מוצגים לפי תמ"א 3 ותוכניות מחוזיות. חלק ממה שמופיע כמאושר אולי כבר נבנה.</li>
-    <li>המרחקים הם בקו אווירי, ולא מרחק הליכה.</li>
+    <li>המרחקים בלשונית "תחבורה" הם בקו אווירי. זמני ההליכה מופיעים בלשונית "הליכה".</li>
+  </ul>
+  <h3>הליכתיות</h3>
+  <ul>
+    <li>הציון הוא חישוב של האתר ולא מדד רשמי. אפשר לשנות את המשקלים.</li>
+    <li>זמני ההליכה לא כוללים המתנה ברמזורים, ומעברים או שערים סגורים אולי לא מסומנים במפה.</li>
+    <li>נתוני הרחובות והשירותים מתעדכנים פעם בשבוע.</li>
   </ul>
   <h3>מקורות</h3>
   <ul>
     <li>תוכניות: <a href="https://ags.iplan.gov.il/xplan/" target="_blank" rel="noopener">מינהל התכנון, XPLAN</a>. נשלף ישירות בכל חיפוש.</li>
     <li>תחבורה: משרד התחבורה, <a href="https://data.gov.il/he/organizations/ministry_of_transport" target="_blank" rel="noopener">data.gov.il</a>, ברישיון CC BY. הקבצים מגיעים דרך העותק של <a href="https://www.over.org.il/" target="_blank" rel="noopener">גרסאות לעם</a>, ונבדקים פעם ביום.</li>
     <li>כבישים ומחלפים: מינהל התכנון, קומפילציית דרכים. נשלף ישירות.</li>
+    <li>רחובות, פארקים, סופרים, מרפאות ובתי אוכל: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© התורמים ל-OpenStreetMap</a>, ODbL. מוסדות חינוך: משרד החינוך. תחנות אוטובוס: משרד התחבורה.</li>
+    <li>גובה: Copernicus DEM GLO-30, © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA; all rights reserved.</li>
     <li>כתובות: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© התורמים ל-OpenStreetMap</a>, ברישיון ODbL. מספרי בית שחסרים שם נלקחים ממרשם הכתובות דרך "גרסאות לעם".</li>
     <li>גוש וחלקה: <a href="https://www.over.org.il/" target="_blank" rel="noopener">גרסאות לעם</a>, עותק לא רשמי של נתוני המרכז למיפוי ישראל.</li>
     <li>מפת רקע: <a href="https://openfreemap.org/" target="_blank" rel="noopener">OpenFreeMap</a>, © OpenMapTiles.</li>
@@ -107,8 +117,10 @@
   <form method="dialog"><button class="primary">סגירה</button></form>
 </dialog>
 <script src="vendor/maplibre-gl.js"></script>
-<script src="core.js?v=4"></script>
-<script src="transit.js?v=5"></script>
-<script src="app.js?v=4"></script>
+<script src="core.js?v=6"></script>
+<script src="vendor/d3-contour.js"></script>
+<script src="transit.js?v=6"></script>
+<script src="walk.js?v=6"></script>
+<script src="app.js?v=6"></script>
 </body>
 </html>
