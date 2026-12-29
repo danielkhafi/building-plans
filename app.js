@@ -36,6 +36,8 @@ async function initMap() {
     map.addLayer({ id: "draw-l", type: "line", source: "draw", paint: { "line-color": "#d5008f", "line-width": 3 } });
     map.addLayer({ id: "draw-p", type: "circle", source: "draw", paint: { "circle-radius": 5, "circle-color": "#d5008f" } });
     mapReady = true; paintArea(); paintPlans();
+    // הקרדיט מוצג פתוח בהתחלה, ואז מתקפל לכפתור (i) כדי לא לכסות את המפה
+    setTimeout(() => { const c = document.querySelector(".maplibregl-ctrl-attrib"); if (c && innerWidth <= 800) { c.classList.remove("maplibregl-compact-show"); c.removeAttribute("open"); } }, 6000);
   });
   map.on("click", onClick);
   map.on("mousemove", e => { if (mapReady) map.getCanvas().style.cursor = S.draw ? "crosshair" : map.queryRenderedFeatures(e.point, { layers: ["plans-f"] }).length ? "pointer" : ""; });
