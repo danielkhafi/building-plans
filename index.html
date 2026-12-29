@@ -4,16 +4,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="strict-origin-when-cross-origin">
-<title>מפת תוכניות בנייה</title>
-<meta name="description" content="תוכניות בנייה בישראל על מפה, ישירות ממינהל התכנון">
+<title>מפת תכנון בנייה ותחבורה</title>
+<meta name="description" content="תוכניות בנייה ותחבורה בישראל על מפה">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230b57d0'/%3E%3Cpath d='M8 23V11l8-4 8 4v12z' fill='none' stroke='%23fff' stroke-width='2.5' stroke-linejoin='round'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="vendor/maplibre-gl.css">
-<link rel="stylesheet" href="style.css?v=3">
+<link rel="stylesheet" href="style.css?v=4">
 </head>
 <body>
 <aside id="panel">
   <header>
-    <h1>תוכניות בנייה</h1>
+    <h1>תכנון בנייה ותחבורה</h1>
     <button type="button" class="link" id="aboutBtn">מקורות ומגבלות</button>
   </header>
 
@@ -53,6 +53,11 @@
     <button type="button" id="reset">חזרה לברירת המחדל</button>
   </details>
 
+  <div class="tabs two" id="views" role="tablist" aria-label="תצוגה">
+    <button type="button" role="tab" id="viewPlans" aria-selected="true">תוכניות בנייה</button>
+    <button type="button" role="tab" id="viewTransit" aria-selected="false">תחבורה</button>
+  </div>
+  <section id="transit" hidden></section>
   <div id="status" role="status" aria-live="polite"></div>
   <div id="bar" hidden><strong id="count"></strong><button type="button" id="xls">ייצוא לאקסל</button></div>
   <ol id="list"></ol>
@@ -73,7 +78,8 @@
   <ul>
     <li>תוכניות שהוגשו לפני 2011 או שלא הוגשו באופן מקוון.</li>
     <li>הודעות לפי סעיפים 77-78.</li>
-    <li>היתרי בנייה. האתר מציג תוכניות (תב"ע) בלבד.</li>
+    <li>היתרי בנייה.</li>
+    <li>מועדי פתיחה של הרכבת הקלה והמטרו. הם לא מופיעים במקור.</li>
   </ul>
   <h3>איך נקבע התאריך</h3>
   <ul>
@@ -81,9 +87,18 @@
     <li><b>פרסום ברשומות:</b> מוצג בתוכנית מאושרת שאין לה תאריך אישור במקור.</li>
     <li><b>עדכון אחרון:</b> מוצג בתוכנית שעדיין לא אושרה.</li>
   </ul>
+  <h3>איך נקבע מצב של קו או תחנה</h3>
+  <ul>
+    <li>המצב מתורגם מהסטטוס שבמקור, והסטטוס המקורי מוצג לידו. ערך לא ברור מסומן "לא ידוע".</li>
+    <li>נתוני המקור מתעדכנים באיחור. קו שמסומן "בתכנון" יכול להיות כבר בביצוע.</li>
+    <li>כבישים ומחלפים מוצגים לפי תמ"א 3 ותוכניות מחוזיות. חלק ממה שמופיע כמאושר אולי כבר נבנה.</li>
+    <li>המרחקים הם בקו אווירי, ולא מרחק הליכה.</li>
+  </ul>
   <h3>מקורות</h3>
   <ul>
     <li>תוכניות: <a href="https://ags.iplan.gov.il/xplan/" target="_blank" rel="noopener">מינהל התכנון, XPLAN</a>. נשלף ישירות בכל חיפוש.</li>
+    <li>תחבורה: משרד התחבורה, <a href="https://data.gov.il/he/organizations/ministry_of_transport" target="_blank" rel="noopener">data.gov.il</a>, ברישיון CC BY. הקבצים מגיעים דרך העותק של <a href="https://www.over.org.il/" target="_blank" rel="noopener">גרסאות לעם</a>, ונבדקים פעם ביום.</li>
+    <li>כבישים ומחלפים: מינהל התכנון, קומפילציית דרכים. נשלף ישירות.</li>
     <li>כתובות: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© התורמים ל-OpenStreetMap</a>, ברישיון ODbL. מספרי בית שחסרים שם נלקחים ממרשם הכתובות דרך "גרסאות לעם".</li>
     <li>גוש וחלקה: <a href="https://www.over.org.il/" target="_blank" rel="noopener">גרסאות לעם</a>, עותק לא רשמי של נתוני המרכז למיפוי ישראל.</li>
     <li>מפת רקע: <a href="https://openfreemap.org/" target="_blank" rel="noopener">OpenFreeMap</a>, © OpenMapTiles.</li>
@@ -92,7 +107,8 @@
   <form method="dialog"><button class="primary">סגירה</button></form>
 </dialog>
 <script src="vendor/maplibre-gl.js"></script>
-<script src="core.js?v=3"></script>
-<script src="app.js?v=3"></script>
+<script src="core.js?v=4"></script>
+<script src="transit.js?v=4"></script>
+<script src="app.js?v=4"></script>
 </body>
 </html>

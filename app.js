@@ -35,7 +35,7 @@ async function initMap() {
     map.addLayer({ id: "draw-f", type: "fill", source: "draw", paint: { "fill-color": "#d5008f", "fill-opacity": .1 } });
     map.addLayer({ id: "draw-l", type: "line", source: "draw", paint: { "line-color": "#d5008f", "line-width": 3 } });
     map.addLayer({ id: "draw-p", type: "circle", source: "draw", paint: { "circle-radius": 5, "circle-color": "#d5008f" } });
-    mapReady = true; paintArea(); paintPlans();
+    mapReady = true; window.Transit.init(map); paintArea(); paintPlans();
     // הקרדיט מוצג פתוח בהתחלה, ואז מתקפל לכפתור (i) כדי לא לכסות את המפה
     setTimeout(() => { const c = document.querySelector(".maplibregl-ctrl-attrib"); if (c && innerWidth <= 800) { c.classList.remove("maplibregl-compact-show"); c.removeAttribute("open"); } }, 6000);
   });
@@ -49,11 +49,11 @@ function onClick(e) {
   if (!mapReady) return;
   if (popup) popup.remove();
   const ids = [...new Set(map.queryRenderedFeatures(e.point, { layers: ["plans-f"] }).map(f => f.properties.id))];
-  const here = () => searchPoint(c, "הנקודה שסומנה במפה");
-  if (!ids.length) return here();
-  const plans = S.shown.filter(p => ids.includes(p.id)), box = el("div");
-  box.append(el("b", { textContent: plans.length === 1 ? "תוכנית אחת בנקודה" : `${plans.length} תוכניות בנקודה` }));
-  for (const p of plans) { const b = el("button", { className: "p dot", type: "button", textContent: p.name || p.number }); b.style.setProperty("--c", color(p.status)); b.onclick = () => { popup.remove(); select(p.id, true); }; box.append(b); }
+  const here = () => searchPoint(c, "הנקודה שסומנה במפה"), lines = window.Transit.hits(e.point);
+  if (!ids.length && !lines.length) return here();
+  const plans = S.shown.filter(p => ids.includes(p.id)), box = el("div", {}, ...lines);
+  if (plans.length) box.append(el("b", { textContent: plans.length === 1 ? "תוכנית אחת בנקודה" : `${plans.length} תוכניות בנקודה` }));
+  for (const p of plans) { const b = el("button", { className: "p dot", type: "button", textContent: p.name || p.number }); b.style.setProperty("--c", color(p.status)); b.onclick = () => { popup.remove(); view(false); select(p.id, true); }; box.append(b); }
   const go = el("button", { className: "primary", type: "button", textContent: "חיפוש סביב הנקודה" }); go.onclick = () => { popup.remove(); here(); }; box.append(go);
   popup = new maplibregl.Popup({ maxWidth: "300px" }).setLngLat(e.lngLat).setDOMContent(box).addTo(map);
 }
@@ -62,7 +62,8 @@ function circle([lon, lat], m) {
   for (let i = 0; i <= 72; i++) { const b = i * Math.PI / 36, y = Math.asin(Math.sin(la) * Math.cos(d) + Math.cos(la) * Math.sin(d) * Math.cos(b)); pts.push([(lo + Math.atan2(Math.sin(b) * Math.sin(d) * Math.cos(la), Math.cos(d) - Math.sin(la) * Math.sin(y))) * 180 / Math.PI, y * 180 / Math.PI]); }
   return { type: "Polygon", coordinates: [pts] };
 }
-const coords = g => g.type === "Point" ? [g.coordinates] : g.type === "Polygon" ? g.coordinates.flat() : g.coordinates.flat(2);
+const middle = g => { if (g.type === "Point") return g.coordinates; const c = coords(g), x = c.map(p => p[0]), y = c.map(p => p[1]); return [(Math.min(...x) + Math.max(...x)) / 2, (Math.min(...y) + Math.max(...y)) / 2]; };
+const coords = g => g.type === "Point" ? [g.coordinates] : g.type === "LineString" ? g.coordinates : g.type === "Polygon" ? g.coordinates.flat() : g.coordinates.flat(2);
 function fit(g, pad) {
   if (!map) return;
   const c = coords(g), x = c.map(p => p[0]), y = c.map(p => p[1]);
@@ -108,7 +109,7 @@ async function run(area, label, note) {
   const signal = begin();
   Object.assign(S, { area, label, note: note || "", data: null, shown: [], sel: null, limit: 50 });
   $("radius").disabled = S.kind === "draw";
-  paintArea(); render(); paintPlans();
+  paintArea(); render(); paintPlans(); window.Transit.search(middle(area.geometry), label, area.geometry.type !== "Point");
   fit(area.geometry.type === "Point" ? circle(area.geometry.coordinates, area.distance) : area.geometry, area.distance && area.geometry.type !== "Point" ? 120 : 40);
   say("מחפש תוכניות במינהל התכנון. באזור גדול זה יכול לקחת חצי דקה.");
   try {
@@ -147,6 +148,13 @@ function drawMode(on) { S.draw = on ? [] : null; $("drawbar").hidden = !on; $("d
 $("drawBtn").onclick = () => { if (!mapReady) return say("המפה עדיין לא נטענה.", true); drawMode(!S.draw); };
 $("drawCancel").onclick = () => drawMode(false);
 $("drawDone").onclick = () => { const r = [...S.draw, S.draw[0]]; drawMode(false); S.kind = "draw"; run({ geometry: { type: "Polygon", coordinates: [r] }, distance: 0 }, "אזור שסומן במפה"); };
+
+/* ---------- תוכניות / תחבורה ---------- */
+function view(transit) {
+  $("viewPlans").ariaSelected = String(!transit); $("viewTransit").ariaSelected = String(transit); $("panel").classList.toggle("t", transit); $("transit").hidden = !transit;
+  if (transit) window.Transit.open();
+}
+$("viewPlans").onclick = () => view(false); $("viewTransit").onclick = () => view(true);
 
 /* ---------- מסננים ---------- */
 function tally(get) { const m = new Map(); for (const p of S.data.plans) for (const v of get(p)) m.set(v, (m.get(v) || 0) + 1); return [...m].sort((a, b) => b[1] - a[1]); }
@@ -251,6 +259,7 @@ $("aboutBtn").onclick = () => $("about").showModal();
 apply();
 say("חפשו כתובת או גוש/חלקה, או לחצו על המפה.");
 C.sourceDate().then(d => $("fresh").textContent = d ? `מינהל התכנון: העדכון האחרון במקור הוא מ-${C.fmt(d)}. נבדק עכשיו.` : "מינהל התכנון: תאריך העדכון לא ידוע.").catch(e => $("fresh").textContent = "מינהל התכנון לא זמין כרגע: " + e.message);
+window.Transit.onFocus = g => fit(g, 70);
 initMap();
 window.__app = S;
 })();

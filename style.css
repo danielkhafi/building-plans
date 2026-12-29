@@ -44,3 +44,12 @@ dl{display:grid;grid-template-columns:minmax(0,9.5em) minmax(0,1fr);gap:5px 10px
 dialog{border:0;border-radius:14px;padding:22px;max-width:560px;width:calc(100% - 28px);box-shadow:0 10px 50px #0006}dialog::backdrop{background:#0007}
 dialog h2{margin:0 0 8px;font-size:23px}dialog h3{margin:14px 0 4px;font-size:17px}dialog ul{margin:0;padding-inline-start:20px}a{color:var(--blue)}
 @media(max-width:800px){body{display:block;height:auto}main{height:46vh;height:46dvh;position:sticky;top:0;z-index:2;border-bottom:1px solid var(--line)}body{display:flex;flex-direction:column}main{order:-1;flex:none}#panel{overflow:visible;border:0}#legend{bottom:42px;font-size:12px}html,body{height:auto}input[type=search],input[inputmode],select{font-size:16px}}
+
+.tabs.two{grid-template-columns:1fr 1fr}#panel.t #filters,#panel.t #status:not(.err),#panel.t #bar,#panel.t #list,#panel.t #more,#panel.t #fresh{display:none}
+#transit{display:flex;flex-direction:column;gap:12px}#transit h2{font-size:18px;margin:4px 0 0}#transit .grid{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
+.sw{width:22px;height:0;border-top:4px solid var(--c);flex:none}.sw.construction{border-top-style:dashed}.sw.approved{border-top:3px dashed}.sw.planned{border-top:3px dotted}.sw.existing,.sw.construction,.sw.approved,.sw.planned{border-color:var(--c)}.sw.unknown{border-top:2px solid #9aa3ad}
+.near{border-top:1px solid var(--line);padding-top:10px}.near h3{margin:0 0 4px;font-size:16px;display:flex;gap:8px;align-items:center}
+.near button{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 10px;width:100%;height:auto;min-height:44px;border:0;border-radius:6px;padding:6px 0;text-align:start;background:none}.near button:hover b{color:var(--blue)}
+.near small{grid-column:1/-1;color:var(--soft);font-size:14px}.near .km{font-weight:700;white-space:nowrap}.near p{margin:2px 0}
+.warn{background:#fff4dc;padding:8px 12px;border-radius:8px;margin:0;font-size:15px}
+.tl{border-bottom:1px solid var(--line);padding:6px 0}.tl b{display:block}.tl small{display:block;color:var(--soft);font-size:14px}

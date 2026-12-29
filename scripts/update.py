@@ -127,8 +127,8 @@ def lrt():
         if st != EX: by.setdefault((pick(p, "NAME"), pick(p, "MTR_AREA")), set()).add(raw)
     pts = []
     for r in active:
-        q = list(ITM.transform(float(r["X"]), float(r["Y"]))); pts.append(q); y = pick(r, "YEAROPEN")
-        out.append(feat({"type": "Point", "coordinates": q}, "stop", EX, "תחנה ברשת הפעילה", n=pick(r, "STATIONN"), l="אדום", a="מטרופולין " + pick(r, "METROPOLIN"), o=f"נפתחה ב-{y}" if y else "", m="/".join(pick(r, "D_UPDATE").split("/")[1:]).lstrip("0")))
+        q = list(ITM.transform(float(r["X"]), float(r["Y"]))); pts.append(q); y = pick(r, "YEAROPEN")[:4]
+        out.append(feat({"type": "Point", "coordinates": q}, "stop", EX, "קיימת", n=pick(r, "STATIONN"), l="אדום", a="מטרופולין " + pick(r, "METROPOLIN"), o=f"נפתחה ב-{y}" if y else "", m="/".join(pick(r, "D_UPDATE").split("/")[1:]).lstrip("0")))
     for f in table("append_lrt_stat_b4aacea3_b2ca8ac5"):
         p = f["properties"]; raw = pick(p, "STATUS"); key = (pick(p, "LINE"), pick(p, "MTR_AREA")); pt = flat(fix(f["geometry"]["coordinates"]))[0]
         red = raw == "קיימת" or "אדום" in key[0].split("_")
@@ -139,7 +139,7 @@ def lrt():
         elif raw == "קיימת": s_, x = UN, "לא מופיעה במאגר הרשת הפעילה"; doubt += 1
         elif len(st) == 1: x = f"סטטוס הקו במקור: {next(iter(st))}"
         out.append(feat(f["geometry"], "stop", s_, raw, n=pick(p, "STAT_NAME"), l=key[0], a=key[1], m=month(pick(p, "YEARMONTH")), x=x))
-    return out, {"notes": [f"{len(active)} התחנות הקיימות הן לפי מאגר הרשת הפעילה. {swapped} מהן ו-{opened} קווים עדיין מסומנים כמתוכננים בקובץ הארצי"] + ([f"{doubt} תחנות מסומנות כלא ידוע בגלל סתירה בין המאגרים"] if doubt else [])}
+    return out, {"notes": [f"{len(active)} התחנות הקיימות הן לפי מאגר הרשת הפעילה. בקובץ הארצי, {swapped} מהן ו-{opened} מהקווים הפעילים עדיין מסומנים כמתוכננים"] + ([f"{doubt} תחנות מסומנות כלא ידוע בגלל סתירה בין המאגרים"] if doubt else [])}
 def metro():
     raw = "מתוכנן (לפי תיאור המאגר)"; out = []
     for f in table("append_metro_line_90b23bd7"):
