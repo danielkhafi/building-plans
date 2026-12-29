@@ -80,7 +80,7 @@ def feat(g, kind, status, raw, **p):
         g = {"type": "MultiLineString", "coordinates": [thin(l) for l in ([c] if t == "LineString" else c)]}
     if not all(33.5 < x < 36.5 and 29 < y < 34 for x, y in flat(g["coordinates"])): raise ValueError("קואורדינטות מחוץ לישראל")
     return {"type": "Feature", "geometry": g, "properties": {"k": kind, "s": status, "r": raw, **{a: b for a, b in p.items() if b not in (None, "")}}}
-def txt(v): v = re.sub(r"\s+", " ", str(v if v is not None else "")).strip(); return "" if v.lower() in ("none", "nan", "null", "<null>", "-1") else v
+def txt(v): v = re.sub(r"\s+", " ", str(v if v is not None else "")).replace('""', '"').strip(); return "" if v.lower() in ("none", "nan", "null", "<null>", "-1") else v
 def month(v):
     m = re.match(r"(20\d\d)(\d\d)", txt(v)); return f"{int(m[2])}/{m[1]}" if m and 1 <= int(m[2]) <= 12 else ""
 def pick(p, *names):
@@ -96,18 +96,41 @@ def cls(raw, table_):
 def metres(a, b):
     k = math.cos(math.radians((a[1] + b[1]) / 2)); return math.hypot((a[0] - b[0]) * k, a[1] - b[1]) * 111195
 
+def to_line(p, g):
+    best, k = 1e9, math.cos(math.radians(p[1]))
+    for l in ([g["coordinates"]] if g["type"] == "LineString" else g["coordinates"]):
+        l = fix(l)
+        for a, b in zip(l, l[1:]):
+            ax, ay, bx, by = (a[0] - p[0]) * k, a[1] - p[1], (b[0] - p[0]) * k, b[1] - p[1]; dx, dy = bx - ax, by - ay; q = dx * dx + dy * dy
+            t = 0 if not q else max(0, min(1, -(ax * dx + ay * dy) / q)); best = min(best, math.hypot(ax + t * dx, ay + t * dy) * 111195)
+    return best
+def platforms():
+    res = get(GOV, id="bus_stops").json()["result"]["resources"]; rid = next(r["id"] for r in res if r.get("datastore_active"))
+    d = get(GOV.replace("package_show", "datastore_search"), resource_id=rid, limit=2000, filters=json.dumps({"StationTypeName": "רכבת קלה"}, ensure_ascii=False)).json()["result"]
+    return [[float(r["Long"]), float(r["Lat"])] for r in d["records"] if r.get("Long") and r.get("Lat")]
+
 # ---------- שכבות ----------
 def lrt():
     LINE = [("קיים", EX), ("ביצוע", CO), ("תכנון", PL)]
     lines = table("append_lrt_line_2c1dcc6b"); out = []; by = {}
     for f in lines:
         p = f["properties"]; raw = pick(p, "STATUS"); raw = "תכנון מפורט" if raw == "תכנון מפור" else raw   # המקור קוטע ל-10 תווים
-        out.append(feat(f["geometry"], "line", cls(raw, LINE), raw, n="הקו " + pick(p, "NAME"), a=pick(p, "MTR_AREA"), d=" - ".join(x for x in (pick(p, "START_"), pick(p, "DESTNATION")) if x), m=month(pick(p, "YEARMONTH"))))
+        out.append(feat(f["geometry"], "line", cls(raw, LINE), raw, n=(lambda n: n if n.startswith("קו") else "הקו " + n)(pick(p, "NAME")), a=pick(p, "MTR_AREA"), d=" - ".join(x for x in (pick(p, "START_"), pick(p, "DESTNATION")) if x), m=month(pick(p, "YEARMONTH"))))
         if raw != "קיים": by.setdefault((pick(p, "NAME"), pick(p, "MTR_AREA")), set()).add(raw)
+    # במאגר התחנות יש תחנות של קו פעיל שעדיין מסומנות "מתוכננת". מתקנים רק אם שני מקורות רשמיים
+    # מסכימים: התחנה על קו באותו שם שמסומן "קיים", ויש לידה רציף רכבת קלה במאגר תחנות התחבורה הציבורית.
+    active, fixed, doubt = platforms(), 0, 0
     for f in table("append_lrt_stat_b4aacea3_b2ca8ac5"):
         p = f["properties"]; raw = pick(p, "STATUS"); st = by.get((pick(p, "LINE"), pick(p, "MTR_AREA")), set())
+        if raw == "מתוכננת":
+            pt = flat(fix(f["geometry"]["coordinates"]))[0]
+            on = [g for g in lines if pick(g["properties"], "STATUS") == "קיים" and pick(g["properties"], "NAME") == pick(p, "LINE") and pick(g["properties"], "MTR_AREA") == pick(p, "MTR_AREA")]
+            if on and min(to_line(pt, g["geometry"]) for g in on) < 60:
+                ok = any(metres(pt, q) < 200 for q in active); fixed += ok; doubt += not ok
+                out.append(feat(f["geometry"], "stop", EX if ok else UN, "מתוכננת, אבל על קו פעיל", n=pick(p, "STAT_NAME"), l=pick(p, "LINE"), a=pick(p, "MTR_AREA"), m=month(pick(p, "YEARMONTH")),
+                    x="סומנה כקיימת לפי מאגר תחנות התחבורה הציבורית" if ok else "לא נמצא אישור שהתחנה פעילה")); continue
         out.append(feat(f["geometry"], "stop", cls(raw, [("קיימת", EX), ("מתוכננת", PL)]), raw, n=pick(p, "STAT_NAME"), l=pick(p, "LINE"), a=pick(p, "MTR_AREA"), m=month(pick(p, "YEARMONTH")), x=f"סטטוס הקו במקור: {next(iter(st))}" if raw == "מתוכננת" and len(st) == 1 else ""))
-    return out, {}
+    return out, {"notes": [f"{fixed} תחנות מסומנות במקור כמתוכננות, אבל מוצגות כקיימות: הן על קו פעיל ומופיעות במאגר תחנות התחבורה הציבורית"] + ([f"{doubt} תחנות על קו פעיל מוצגות כלא ידוע"] if doubt else [])}
 def metro():
     raw = "מתוכנן (לפי תיאור המאגר)"; out = []
     for f in table("append_metro_line_90b23bd7"):
