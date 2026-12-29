@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>מפת תוכניות בנייה</title>
+<meta name="description" content="תוכניות בנייה בישראל על מפה, ישירות ממינהל התכנון">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230b57d0'/%3E%3Cpath d='M8 23V11l8-4 8 4v12z' fill='none' stroke='%23fff' stroke-width='2.5' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="vendor/maplibre-gl.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<aside id="panel">
+  <header>
+    <h1>תוכניות בנייה</h1>
+    <button type="button" class="link" id="aboutBtn">מקורות ומגבלות</button>
+  </header>
+
+  <div class="tabs" role="tablist" aria-label="סוג חיפוש">
+    <button type="button" role="tab" id="tabAddr" aria-selected="true" aria-controls="formAddr">כתובת</button>
+    <button type="button" role="tab" id="tabParcel" aria-selected="false" aria-controls="formParcel">גוש/חלקה</button>
+    <button type="button" id="drawBtn" aria-pressed="false">ציור אזור</button>
+  </div>
+  <form id="formAddr" class="row">
+    <input id="q" type="search" placeholder="רחוב, מספר ועיר" aria-label="כתובת לחיפוש" autocomplete="off" required>
+    <button class="primary">חיפוש</button>
+  </form>
+  <form id="formParcel" class="row" hidden>
+    <input id="gush" inputmode="numeric" pattern="[0-9]{1,6}" placeholder="גוש" aria-label="מספר גוש" required>
+    <input id="helka" inputmode="numeric" pattern="[0-9]{1,5}" placeholder="חלקה" aria-label="מספר חלקה" required>
+    <button class="primary">חיפוש</button>
+  </form>
+  <div id="choices" hidden></div>
+
+  <fieldset id="radius"><legend>רדיוס</legend>
+    <label><input type="radio" name="r" value="100"><span>100 מ'</span></label>
+    <label><input type="radio" name="r" value="250"><span>250 מ'</span></label>
+    <label><input type="radio" name="r" value="500" checked><span>500 מ'</span></label>
+    <label><input type="radio" name="r" value="1000"><span>1 ק"מ</span></label>
+    <label><input type="radio" name="r" value="3000"><span>3 ק"מ</span></label>
+  </fieldset>
+
+  <details id="filters">
+    <summary>מסננים: <span id="filterSum"></span></summary>
+    <label class="f">תאריך
+      <select id="period"><option value="1">השנה האחרונה</option><option value="3">3 השנים האחרונות</option><option value="5" selected>5 השנים האחרונות</option><option value="10">10 השנים האחרונות</option><option value="all">כל התאריכים</option><option value="custom">טווח אחר</option></select>
+    </label>
+    <div id="custom" class="row" hidden><label class="f">מתאריך<input type="date" id="from"></label><label class="f">עד תאריך<input type="date" id="to"></label></div>
+    <label class="check"><input type="checkbox" id="undated"> <span>להציג גם תוכניות ללא תאריך</span></label>
+    <div class="f"><b>סטטוס</b><div id="statuses" class="checks"><p class="muted">יופיע אחרי חיפוש</p></div></div>
+    <div class="f"><b>ייעוד קרקע</b> <button type="button" class="link" id="usesClear" hidden>ניקוי</button><input id="usesFind" type="search" placeholder="סינון הרשימה" aria-label="חיפוש ייעוד" hidden><div id="uses" class="checks"><p class="muted">יופיע אחרי חיפוש</p></div></div>
+    <button type="button" id="reset">חזרה לברירת המחדל</button>
+  </details>
+
+  <div id="status" role="status" aria-live="polite"></div>
+  <div id="bar" hidden><strong id="count"></strong><button type="button" id="xls">ייצוא לאקסל</button></div>
+  <ol id="list"></ol>
+  <button type="button" id="more" hidden>הצגת תוכניות נוספות</button>
+  <p id="fresh" class="muted"></p>
+</aside>
+
+<main>
+  <div id="map" aria-label="מפה"></div>
+  <div id="drawbar" hidden><span>לחצו על המפה כדי לסמן פינות</span><button type="button" class="primary" id="drawDone" disabled>סיום</button><button type="button" id="drawCancel">ביטול</button></div>
+  <div id="legend"></div>
+</main>
+
+<dialog id="about" aria-labelledby="aboutH">
+  <h2 id="aboutH">מקורות ומגבלות</h2>
+  <p><b>האתר אינו רשמי ואינו תחליף לבדיקה מול ועדת התכנון.</b> לפני החלטה יש לפתוח את דף התוכנית במבא"ת.</p>
+  <h3>מה חסר</h3>
+  <ul>
+    <li>תוכניות שהוגשו לפני 2011 או שלא הוגשו באופן מקוון.</li>
+    <li>הודעות לפי סעיפים 77-78.</li>
+    <li>היתרי בנייה. האתר מציג תוכניות (תב"ע) בלבד.</li>
+  </ul>
+  <h3>איך נקבע התאריך</h3>
+  <ul>
+    <li><b>אישור:</b> השדה on_hold_date. במקור הוא נקרא "תאריך תחילת טיפול באישור", ובבדיקה הוא תאם לתאריך האישור במבא"ת.</li>
+    <li><b>פרסום ברשומות:</b> מוצג בתוכנית מאושרת שאין לה תאריך אישור במקור.</li>
+    <li><b>עדכון אחרון:</b> מוצג בתוכנית שעדיין לא אושרה.</li>
+  </ul>
+  <h3>מקורות</h3>
+  <ul>
+    <li>תוכניות: <a href="https://ags.iplan.gov.il/xplan/" target="_blank" rel="noopener">מינהל התכנון, XPLAN</a>. נשלף ישירות בכל חיפוש.</li>
+    <li>כתובות: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© התורמים ל-OpenStreetMap</a>, ברישיון ODbL. מספרי בית שחסרים שם נלקחים ממרשם הכתובות דרך "גרסאות לעם".</li>
+    <li>גוש וחלקה: <a href="https://www.over.org.il/" target="_blank" rel="noopener">גרסאות לעם</a>, עותק לא רשמי של נתוני המרכז למיפוי ישראל.</li>
+    <li>מפת רקע: <a href="https://openfreemap.org/" target="_blank" rel="noopener">OpenFreeMap</a>, © OpenMapTiles.</li>
+  </ul>
+  <p>טקסט החיפוש נשלח ישירות לשירותים האלה. תוצאות חיפוש כתובת נשמרות בדפדפן שלכם עד 30 יום.</p>
+  <form method="dialog"><button class="primary">סגירה</button></form>
+</dialog>
+<script src="vendor/maplibre-gl.js"></script>
+<script src="core.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
