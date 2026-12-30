@@ -1,0 +1,33 @@
+name: update-floors
+on:
+  schedule:
+    - cron: "17 9 * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["scripts/floors.mjs", "scripts/rights.mjs", ".github/workflows/floors.yml"]
+permissions:
+  contents: write
+concurrency: { group: update-floors, cancel-in-progress: false }
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "22" }
+      - run: npm install --no-save --silent pdfjs-dist@4.10.38
+      - name: הקלט והתוצאה הקודמת
+        run: |
+          git clone -q --depth 1 -b docs "https://github.com/${{ github.repository }}.git" docs_in
+          git clone -q --depth 1 -b floors "https://github.com/${{ github.repository }}.git" floors_out && rm -rf floors_out/.git || mkdir -p floors_out
+      - run: node scripts/floors.mjs
+        env: { BUDGET: "${{ github.event_name == 'push' && '150' || '1500' }}" }
+      - name: פרסום לענף floors, בלי היסטוריה
+        run: |
+          cd floors_out && git init -q -b floors
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          echo "קומות וגובה מותרים לפי תא שטח, נקראו אוטומטית מטבלת הזכויות בהוראות התוכנית. הנוסח הקובע הוא מסמכי התוכנית במבא\"ת." > README.md
+          git add -A && git commit -qm "קומות וגובה מותרים" && git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" floors

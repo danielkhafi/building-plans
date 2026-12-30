@@ -26,11 +26,12 @@ function header(it) {
 function columns(h) {
   const { st } = h, find = re => st.find(s => re.test(s.t)), low = Math.min(...st.map(s => s.last));
   const leaf = st.filter(s => !st.some(k => k !== s && k.top < s.last && k.c > s.lo - 8 && k.c < s.hi + 8)), col = {};
-  const near = (g, re) => { const o = st.filter(s => /^(מספר קומות|מספר יח|שטחי בני|קו בנין|גודל|תכסית|צפיפות|גובה|מרפסות|תאי שטח)/.test(s.t) && s.top >= g.top - 1); return leaf.filter(s => re.test(s.t) && s !== g && s.top < g.last && o.reduce((a, b) => Math.abs(b.c - s.c) < Math.abs(a.c - s.c) ? b : a) === g); };
+  const near = (g, re) => { const o = st.filter(s => /^(מספר קומות|מספר יח|שטחי בני|קו בנין|גובה)/.test(s.t) && s.top >= g.top - 1); return leaf.filter(s => re.test(s.t) && s !== g && s.top < g.last && o.reduce((a, b) => Math.abs(b.c - s.c) < Math.abs(a.c - s.c) ? b : a) === g); };
   const fl = find(/^מספר קומות/); if (fl) { const k = near(fl, /^מעל/); col.f = k.length ? k.sort((a, b) => Math.abs(a.c - fl.c) - Math.abs(b.c - fl.c))[0] : near(fl, /^מתחת/).length ? null : /מתחת/.test(fl.t) ? null : fl; }
   col.h = find(/^גובה.*הכניסה/); if (!col.h) { const g = find(/^גובה/); if (g && near(g, /^מעל/)[0]) col.h = near(g, /^מעל/)[0]; else if (g && !/מוחלט|ים/.test(g.t)) col.h = g; }
   col.p = find(/^תכסית/); const sz = find(/^גודל מגרש|^גודל/); col.s = st.find(s => /גודל.*מוחלט|^מוחלט/.test(s.t)) || sz;
   const ar = find(/^שטחי בני/);
+  col.pct = !!ar && /%/.test(ar.t); col.use = find(/^שימוש/);
   if (ar) { const up = near(ar, /^מעל/)[0]; if (up) col.a = [up]; else { const sub = st.find(s => /^מעל הכניסה/.test(s.t) && Math.abs(s.c - ar.c) < 120 && s !== col.f && s !== col.h), dn = st.find(s => /^מתחת/.test(s.t) && s.top === (sub || {}).top); if (sub) col.a = leaf.filter(s => /^(עיקרי|שרות|שירות)/.test(s.t) && Math.abs(s.c - sub.c) < 60 && (!dn || Math.abs(s.c - sub.c) < Math.abs(s.c - dn.c))); } }
   return { col, leaf };
 }
@@ -50,14 +51,14 @@ export function rights(pages) {
       const runs = []; for (const t of lines.get(y).sort((a, b) => b[0] - a[0])) { const r = runs[runs.length - 1]; if (r && r.lo - (t[0] + t[2]) < 6.5) { r.lo = t[0]; r.t += /^[\d.]+$/.test(t[3]) && /\d$/.test(r.t) ? " " + t[3] : " " + t[3].trim(); } else runs.push({ lo: t[0], hi: t[0] + t[2], t: t[3].trim() }); }
       const at = {}; for (const r of runs) { const c = (r.lo + r.hi) / 2, k = cs.reduce((a, b) => Math.abs(b - c) < Math.abs(a - c) ? b : a); at[k] = at[k] ? at[k] + " " + r.t : r.t; }
       const get = s => s && at[s.c] != null ? at[s.c] : ""; const cell = get(h.cell), yeud = st1(C, at, h);
-      if (/\d/.test(cell) && yeud && !(cur && /[,\-–]\s*$/.test(cur.c))) { cur = { c: cell, v: {} }; rows.push(cur); } else if (cur && cell) cur.c += " " + cell;
+      if (/\d/.test(cell) && yeud && !(cur && /[,\-–]\s*$/.test(cur.c))) { cur = { c: cell, v: {}, pct: C.col.pct, tot: /^סך|^סה"?כ/.test(get(C.col.use)) }; rows.push(cur); } else if (cur && cell) cur.c += " " + cell;
       if (!cur) continue;
       for (const k of ["f", "h", "p", "s"]) { const s = get(C.col[k]); if (s) cur.v[k] = cur.v[k] ? cur.v[k] + " " + s : s; }
       for (const s of C.col.a || []) { const n = num(clean(get(s))); if (n != null) cur.v.a = (cur.v.a || 0) + n; }
     }
     if (/האמור בטבלה זו גובר|הערכים בטבלה מתייחסים/.test(txt)) break;
   }
-  const r = rows.map(x => { const o = { c: cellsOf(x.c) }, v = x.v; if (v.f) { const f = floorsOf(v.f); if (f != null) o.f = f; else o.raw = clean(v.f).slice(0, 40); } if (v.h) { const n = floorsOf(v.h); if (n != null) o.h = n; } if (v.a) o.a = Math.round(v.a); if (v.s) { const n = num(clean(v.s)); if (n) o.s = n; } if (v.p) { const n = num(clean(v.p).replace("%", "")); if (n) o.p = n; } return o; }).filter(o => o.c.length);
+  const r = rows.map(x => { const o = { c: cellsOf(x.c) }, v = x.v; if (v.f) { const f = floorsOf(v.f); if (f != null) o.f = f; else o.raw = clean(v.f).slice(0, 40); } if (v.h) { const n = floorsOf(v.h); if (n != null) { if (n > 2 && n <= 250 && (!o.f || (n / o.f >= 2.2 && n / o.f <= 12))) o.h = n; else o.hx = n; } } if (v.a) o[x.pct ? "ap" : "a"] = Math.round(v.a); if (x.tot) o.tot = 1; if (v.s) { const n = num(clean(v.s)); if (n) o.s = n; } if (v.p) { const n = num(clean(v.p).replace("%", "")); if (n) o.p = n; } if (!o.raw) delete o.raw; return o; }).filter(o => o.c.length);
   return { t: seen, r };
 }
 function st1(C, at, h) { return C.leaf.some(s => /^יעוד/.test(s.t) && at[s.c]); }
