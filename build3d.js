@@ -10,7 +10,7 @@ let map, ready = false, nav = null, token = 0, ptoken = 0;
 const el = (tag, props, ...kids) => { const e = Object.assign(document.createElement(tag), props || {}); e.append(...kids.filter(k => k != null)); return e; };
 const num = (n, d = 0) => n.toLocaleString("he-IL", { maximumFractionDigits: d }), rd = p => Math.round(p * 10) / 10;
 const K = Math.PI / 180, M = 111195;
-async function json(url, body, ms = 40e3) { const r = await fetch(url, { method: body ? "POST" : "GET", body: body && new URLSearchParams(body), signal: AbortSignal.timeout(ms) }); if (!r.ok) { const e = new Error("שגיאה " + r.status); e.status = r.status; throw e; } const d = await r.json(); if (d.error) throw new Error(d.error.message || "שגיאה"); return d; }
+async function json(url, body, ms = 40e3) { const r = await fetch(url, { method: body ? "POST" : "GET", body: body && new URLSearchParams(body), signal: AbortSignal.timeout(ms) }); if (!r.ok) { const e = new Error("שגיאה " + r.status); e.status = r.status; throw e; } const d = await r.json(); if (d.error && typeof d.error === "object") throw new Error(d.error.message || "שגיאה"); return d; }
 const memo = new Map(), once = (k, f) => { if (!memo.has(k)) memo.set(k, f().catch(e => { memo.delete(k); throw e; })); return memo.get(k); };
 const grab = (branch, path) => once(branch + path, async () => { let last; for (const b of RAW(branch)) try { return await json(b + path); } catch (e) { last = e; } throw last; });
 
