@@ -73,7 +73,9 @@ async function cells(numbers) {
 }
 /** נפח משוער לתא שטח: גובה או קומות מהטבלה, ובסיס לפי שטחי הבנייה חלקי מספר הקומות */
 function volume(rs, ring) {
-  const tot = rs.filter(r => r.tot), use = tot.length && tot.some(r => r.f || r.h) ? tot : rs, size = area(ring);
+  // שורת סיכום: מסומנת "סך הכל", או שורה יחידה עם קומות ששטחה הוא סכום השורות האחרות
+  const lone = rs.filter(r => r.f || r.h), rest = rs.filter(r => r !== lone[0] && r.a), sum = rest.reduce((t, r) => t + r.a, 0);
+  const tot = rs.filter(r => r.tot || (lone.length === 1 && r === lone[0] && rest.length > 1 && Math.abs(r.a - sum) < .05 * sum)), use = tot.length && tot.some(r => r.f || r.h) ? tot : rs, size = area(ring);
   const f = Math.max(0, ...use.map(r => r.f || 0)), h = Math.max(0, ...use.map(r => r.h || 0)); if (!f && !h) return null;
   const n = f || Math.max(1, Math.round(h / PER)), lot = use.find(r => r.s)?.s || size;
   const built = use.reduce((s, r) => s + (r.a || 0) + (r.ap ? r.ap / 100 * lot : 0), 0), cover = Math.max(0, ...use.map(r => r.p || 0));
