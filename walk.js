@@ -101,12 +101,33 @@ async function analyse(at, slope) {
   const g = graph(got, at); index(g); g.main = parts(g);
   const src = g.near(0, 0, 250, g.main); if (!src) throw new Error("אין רחוב או שביל עד 250 מ' מהנקודה");
   const T = dijkstra(g, src, slope), out = { at, src: src.d, slope, pois: [], rail: [] };
-  for (const p of g.pois) { let t = Infinity; for (const [x, y] of p.pts) if (Math.hypot(x, y) < MAX * SPEED + 100) t = Math.min(t, reachTime(g, T, src, slope, x, y, p.c === "park" ? 40 : REACH)); if (t <= MAX) { const c = p.pts.reduce((b, q) => Math.hypot(...q) < Math.hypot(...b) ? q : b); out.pois.push({ c: p.c, name: p.name, t, at: [at[0] + c[0] / g.kx, at[1] + c[1] / g.ky] }); } }
+  for (const p of g.pois) { let t = Infinity, end = null; for (const [x, y] of p.pts) if (Math.hypot(x, y) < MAX * SPEED + 100) { const v = reachTime(g, T, src, slope, x, y, p.c === "park" ? 40 : REACH); if (v < t) { t = v; end = [x, y, p.c === "park" ? 40 : REACH]; } } if (t <= MAX) { const c = p.pts.reduce((b, q) => Math.hypot(...q) < Math.hypot(...b) ? q : b); out.pois.push({ c: p.c, name: p.name, t, end, at: [at[0] + c[0] / g.kx, at[1] + c[1] / g.ky] }); } }
   const TR = window.Transit; out.railErr = [];
   for (const id of ["lrt", "metro", "rail"]) { await TR.load(id); if (!TR.state.data[id]) { out.railErr.push(id); continue; }
-    for (const f of TR.state.data[id]) { const p = f.properties; if (p.k !== "stop" || p.s === "unknown") continue; const x = (f.geometry.coordinates[0] - at[0]) * g.kx, y = (f.geometry.coordinates[1] - at[1]) * g.ky; if (Math.hypot(x, y) > MAX * SPEED + 100) continue; const t = reachTime(g, T, src, slope, x, y, 150); if (t <= MAX) out.rail.push({ t, name: p.n, type: { lrt: "רכבת קלה", metro: "מטרו", rail: "רכבת" }[id], s: p.s, st: TR.names[p.s], o: p.o || "" }); } }
+    for (const f of TR.state.data[id]) { const p = f.properties; if (p.k !== "stop" || p.s === "unknown") continue; const x = (f.geometry.coordinates[0] - at[0]) * g.kx, y = (f.geometry.coordinates[1] - at[1]) * g.ky; if (Math.hypot(x, y) > MAX * SPEED + 100) continue; const t = reachTime(g, T, src, slope, x, y, 150); if (t <= MAX) out.rail.push({ t, end: [x, y, 150], name: p.n, type: { lrt: "רכבת קלה", metro: "מטרו", rail: "רכבת" }[id], s: p.s, st: TR.names[p.s], o: p.o || "" }); } }
   out.pois.sort((a, b) => a.t - b.t); out.rail.sort((a, b) => a.t - b.t);
-  out.areas = areas(g, T, src, slope); out.g = g; out.T = T; return out;
+  out.areas = areas(g, T, src, slope); out.g = g; out.T = T; out.s = src; return out;
+}
+/** מסלול ההליכה מהכתובת ליעד, כנקודות במטרים ביחס לכתובת. משוחזר מזמני ההגעה. */
+function route(r, end) {
+  const { g, T, s, slope } = r, h = g.near(end[0], end[1], end[2], g.main); if (!h) return null;
+  const pt = (i, f) => { const [a, b] = g.E[i]; return [g.X[a] + (g.X[b] - g.X[a]) * f, g.Y[a] + (g.Y[b] - g.Y[a]) * f]; }, first = pt(s.i, s.f), last = pt(h.i, h.f);
+  const [a, b, st, len] = g.E[h.i], z = g.Z[a] + (g.Z[b] - g.Z[a]) * h.f, ta = T[a] + cost(len * h.f, z - g.Z[a], st, slope), tb = T[b] + cost(len * (1 - h.f), z - g.Z[b], st, slope);
+  if (h.i === s.i && s.d / SPEED + cost(len * Math.abs(h.f - s.f), 0, st, slope) <= Math.min(ta, tb)) return [first, last];
+  let v = ta < tb ? a : b; const out = [last], [sa, sb] = g.E[s.i];
+  for (let n = 0; n < 20000; n++) {
+    out.push([g.X[v], g.Y[v]]); let best = null;
+    for (const e of g.adj[v]) { const E = g.E[e], w = E[0] === v ? E[1] : E[0]; if (T[w] < T[v] && Math.abs(T[w] + cost(E[3], g.Z[v] - g.Z[w], E[2], slope) - T[v]) < 1e-6) { best = w; break; } }
+    if (best == null) break; v = best;
+  }
+  if (v !== sa && v !== sb) return null; out.push(first); return out.reverse();
+}
+/** גובה קרקע מוחלק לשטח נתון. מחזיר פונקציה (קו אורך, קו רוחב) => מטרים או NaN */
+async function ground(bb) {
+  await getMeta(); const st = meta.step, T = new Map(), jobs = [], N = 41;
+  for (let x = Math.floor(bb[0] / st + 1e-9); x <= Math.floor(bb[2] / st + 1e-9); x++) for (let y = Math.floor(bb[1] / st + 1e-9); y <= Math.floor(bb[3] / st + 1e-9); y++) jobs.push(getTile(x + "_" + y).then(t => t && t.g && T.set(x + "_" + y, t.g)));
+  await Promise.all(jobs);
+  return (lon, lat) => { const x = Math.floor(lon / st + 1e-9), y = Math.floor(lat / st + 1e-9), g = T.get(x + "_" + y); if (!g) return NaN; const u = Math.max(0, Math.min(N - 1.001, (lon / st - x) * (N - 1))), v = Math.max(0, Math.min(N - 1.001, (lat / st - y) * (N - 1))), i = Math.floor(u), j = Math.floor(v), q = (a, b) => g[b * N + a] ?? NaN, fu = u - i, fv = v - j; return ((q(i, j) * (1 - fu) + q(i + 1, j) * fu) * (1 - fv) + (q(i, j + 1) * (1 - fu) + q(i + 1, j + 1) * fu) * fv) / 10; };
 }
 
 /* ---------- ציון ---------- */
@@ -185,6 +206,7 @@ function render() {
     kids.push(el("p", { className: "muted", textContent: `כל תחום מקבל 100 עד 5 דקות הליכה, ויורד בהדרגה עד 0 ב-15 דקות. בתחבורה: חצי לאוטובוס וחצי לרכבת או רק"ל. במסעדות: 70% למרחק ו-30% למבחר (${FOOD_N} מקומות עד 10 דקות נותנים את מלוא החלק).` }));
     kids.push(el("h2", { textContent: "מה נמצא בכל טווח" }), table(r));
   }
+  if (r && window.Shade) kids.push(...window.Shade.walkSection(r, render));
   if (S.cmp.length) kids.push(...compare());
   if (r && meta) kids.push(el("p", { className: "muted", textContent: `הליכה ב-5 קמ"ש לאורך רחובות ושבילים. רחובות ושירותים: OpenStreetMap, נכון ל-${day(meta.osm)}. מוסדות חינוך: משרד החינוך, ${day(meta.edu)}; ${num(meta.edu_skipped)} מוסדות בארץ בלי כתובת מדויקת לא נכללים. תחנות אוטובוס: משרד התחבורה, ${day(meta.bus)}. גובה: Copernicus DEM, רזולוציה של 30 מ', פחות מדויק ליד בניינים. מרפאות, סופרים ובתי אוכל חסרים בחלק מהמקומות, ולכן ציון נמוך יכול לנבוע מחוסר מידע.` }));
   box.replaceChildren(...kids.filter(k => k)); if (keep && $(keep)) $(keep).focus({ preventScroll: true });
@@ -201,5 +223,5 @@ function save() { try { localStorage.setItem("walkw", JSON.stringify(S.w)); } ca
 try { const w = JSON.parse(localStorage.getItem("walkw")); for (const c of CATS) if (w && Number.isFinite(w[c.id]) && w[c.id] >= 0 && w[c.id] <= 40) S.w[c.id] = w[c.id]; } catch (e) {}
 function open(on) { const was = S.open; S.open = on; if (on && S.at && !S.res && !S.busy) go(); else { if (on && !was) render(); paint(); if (on && S.res && API.onArea) API.onArea(S.res.areas[2].geometry); } }
 function search(at, label, poly) { if (S.at && S.at.join() === at.join()) { S.label = label; return S.open; } S.run++; Object.assign(S, { at, label, poly, res: null, err: "", busy: false }); paint(); if (S.open) go(); return S.open; }
-const API = window.Walk = { init, open, search, hits, state: S, analyse, score, reachTime };
+const API = window.Walk = { init, open, search, hits, state: S, analyse, score, reachTime, route, ground };
 })();

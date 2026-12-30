@@ -119,7 +119,8 @@ function layers() {
   for (const l of map.getStyle().layers) if (l["source-layer"] === "building" && l.type === "fill") v(l.id, !S.open);
   v("plans-f", !S.open);
   let t = document.getElementById("cap3"); if (!t) { t = el("div", { id: "cap3" }); document.querySelector("main").append(t); }
-  t.hidden = !S.open; t.replaceChildren(...(S.showPl ? [el("b", { textContent: "כתום: הדמיית נפח משוערת" })] : []), ...(S.showEx ? ["m", "e", "x"].map(k => { const d = el("span", { className: "dot", textContent: k === "x" ? "גובה חסר" : "גובה " + KIND[k] }); d.style.setProperty("--c", COL[k]); return d; }) : []));
+  const sh = window.Shade && window.Shade.state.open;
+  t.hidden = !S.open; t.replaceChildren(...(S.showPl ? [el("b", { textContent: "כתום: הדמיית נפח משוערת" })] : []), ...(sh ? [["#6f7a94", "צל"], ...(S.showPl ? [["#ee9a6c", "צל שיתווסף"]] : [])].map(([c, n]) => { const d = el("span", { className: "dot", textContent: n }); d.style.setProperty("--c", c); return d; }) : []), ...(S.showEx ? ["m", "e", "x"].map(k => { const d = el("span", { className: "dot", textContent: k === "x" ? "גובה חסר" : "גובה " + KIND[k] }); d.style.setProperty("--c", COL[k]); return d; }) : []));
 }
 async function load() {
   if (!S.open || !ready) return; const my = ++token;

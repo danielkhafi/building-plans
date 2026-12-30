@@ -35,7 +35,7 @@ async function initMap() {
     map.addLayer({ id: "draw-f", type: "fill", source: "draw", paint: { "fill-color": "#d5008f", "fill-opacity": .1 } });
     map.addLayer({ id: "draw-l", type: "line", source: "draw", paint: { "line-color": "#d5008f", "line-width": 3 } });
     map.addLayer({ id: "draw-p", type: "circle", source: "draw", paint: { "circle-radius": 5, "circle-color": "#d5008f" } });
-    mapReady = true; window.Walk.init(map); window.Transit.init(map); window.Build.init(map); paintArea(); paintPlans();
+    mapReady = true; window.Walk.init(map); window.Transit.init(map); window.Build.init(map); window.Shade.init(map); paintArea(); paintPlans();
     // הקרדיט מוצג פתוח בהתחלה, ואז מתקפל לכפתור (i) כדי לא לכסות את המפה
     setTimeout(() => { const c = document.querySelector(".maplibregl-ctrl-attrib"); if (c && innerWidth <= 800) { c.classList.remove("maplibregl-compact-show"); c.removeAttribute("open"); } }, 6000);
   });
@@ -48,6 +48,7 @@ function onClick(e) {
   if (S.draw) { S.draw.push(c); paintDraw(); return; }
   if (!mapReady) return;
   if (popup) popup.remove();
+  if (window.Shade.state.open) return window.Shade.pick(c);
   const ids = [...new Set((window.Walk.state.open || window.Build.state.open ? [] : map.queryRenderedFeatures(e.point, { layers: ["plans-f"] })).map(f => f.properties.id))];
   const here = () => searchPoint(c, "הנקודה שסומנה במפה"), lines = [...window.Build.hits(e.point), ...window.Walk.hits(e.point), ...window.Transit.hits(e.point)];
   if (!ids.length && !lines.length) return here();
@@ -111,7 +112,7 @@ async function run(area, label, note) {
   const signal = begin();
   Object.assign(S, { area, label, note: note || "", data: null, shown: [], sel: null, limit: 50 });
   $("radius").disabled = S.kind === "draw";
-  paintArea(); render(); paintPlans(); window.Transit.search(middle(area.geometry), label, area.geometry.type !== "Point"); window.Walk.search(middle(area.geometry), label, area.geometry.type !== "Point"); window.Build.search(middle(area.geometry));
+  paintArea(); render(); paintPlans(); window.Transit.search(middle(area.geometry), label, area.geometry.type !== "Point"); window.Walk.search(middle(area.geometry), label, area.geometry.type !== "Point"); window.Build.search(middle(area.geometry)); window.Shade.search(middle(area.geometry), label);
   fit(area.geometry.type === "Point" ? circle(area.geometry.coordinates, area.distance) : area.geometry, area.distance && area.geometry.type !== "Point" ? 120 : 40);
   say("מחפש תוכניות במינהל התכנון. באזור גדול זה יכול לקחת חצי דקה.");
   try {
@@ -153,12 +154,12 @@ $("drawDone").onclick = () => { const r = [...S.draw, S.draw[0]]; drawMode(false
 
 /* ---------- תוכניות / תחבורה ---------- */
 function view(v) {
-  for (const [b, n] of [["viewPlans", "plans"], ["viewTransit", "transit"], ["viewWalk", "walk"], ["view3d", "3d"]]) $(b).ariaSelected = String(v === n);
-  $("panel").classList.toggle("t", v !== "plans"); $("transit").hidden = v !== "transit"; $("walk").hidden = v !== "walk"; $("legend").hidden = v === "walk" || v === "3d"; $("build3").hidden = v !== "3d";
+  for (const [b, n] of [["viewPlans", "plans"], ["viewTransit", "transit"], ["viewWalk", "walk"], ["view3d", "3d"], ["viewShade", "shade"]]) $(b).ariaSelected = String(v === n);
+  $("panel").classList.toggle("t", v !== "plans"); $("transit").hidden = v !== "transit"; $("walk").hidden = v !== "walk"; $("legend").hidden = v === "walk" || v === "3d" || v === "shade"; $("build3").hidden = v !== "3d"; $("shade").hidden = v !== "shade";
   if (v === "transit") window.Transit.open();
-  window.Walk.open(v === "walk"); window.Build.open(v === "3d");
+  window.Walk.open(v === "walk"); if (v !== "shade") window.Shade.open(false); window.Build.open(v === "3d" || v === "shade"); if (v === "shade") window.Shade.open(true); else if (v === "3d") window.Build.layers();
 }
-$("viewPlans").onclick = () => view("plans"); $("viewTransit").onclick = () => view("transit"); $("viewWalk").onclick = () => view("walk"); $("view3d").onclick = () => view("3d");
+$("viewPlans").onclick = () => view("plans"); $("viewTransit").onclick = () => view("transit"); $("viewWalk").onclick = () => view("walk"); $("view3d").onclick = () => view("3d"); $("viewShade").onclick = () => view("shade");
 
 /* ---------- מסננים ---------- */
 function tally(get) { const m = new Map(); for (const p of S.data.plans) for (const v of get(p)) m.set(v, (m.get(v) || 0) + 1); return [...m].sort((a, b) => b[1] - a[1]); }
@@ -191,7 +192,7 @@ function apply() {
   const [from, to] = range();
   const r = C.filter(S.data.plans, { statuses: S.statuses, uses: S.uses, from, to, undated: $("undated").checked });
   S.shown = r.list; S.undated = r.undated; if (!S.shown.some(p => p.id === S.sel)) S.sel = null;
-  render(); summary(); paintPlans(); window.Build.plans(S.shown);
+  render(); summary(); paintPlans(); window.Build.plans(S.shown); window.Shade.plans(S.shown);
 }
 function summary() {
   const d = S.data; if (!d) return;
