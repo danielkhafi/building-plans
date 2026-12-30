@@ -1,9 +1,9 @@
 // קומות וגובה מותרים לפי תא שטח, מתוך טבלת הזכויות בהוראות של תוכניות מאושרות (קובצי PDF באתר רשות מקרקעי ישראל).
-// בקשה אחת בכל 10 שניות. אם האתר מפסיק לענות: הפסקה, ואחרי 3 כישלונות ברצף ממשיכים למחרת. הקבצים לא נשמרים.
+// בקשה אחת בדקה. אם האתר מפסיק לענות: הפסקה, ואחרי 3 כישלונות ברצף ממשיכים למחרת. הקבצים לא נשמרים.
 import fs from "node:fs"; import zlib from "node:zlib";
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { rights } from "./rights.mjs";
-const BASE = "https://apps.land.gov.il/IturTabotData/", OUT = "floors_out/", BUDGET = +(process.env.BUDGET || 1500), GAP = +(process.env.GAP || 10) * 1e3, V = 1;
+const BASE = "https://apps.land.gov.il/IturTabotData/", OUT = "floors_out/", BUDGET = +(process.env.BUDGET || 1500), GAP = +(process.env.GAP || 60) * 1e3, V = 1;
 const UA = "building-plans-map/1.0 (+https://github.com/danielkhafi/building-plans)", sleep = ms => new Promise(r => setTimeout(r, ms)), today = new Date().toISOString().slice(0, 10);
 const plans = JSON.parse(zlib.gunzipSync(fs.readFileSync("docs_in/all.json.gz"))).plans;
 fs.mkdirSync(OUT, { recursive: true }); let db = {}; try { db = JSON.parse(zlib.gunzipSync(fs.readFileSync(OUT + "all.json.gz"))); } catch { }
@@ -11,7 +11,7 @@ const old = new Date(Date.now() - 14 * 864e5).toISOString().slice(0, 10), by = n
 for (const [k, v] of Object.entries(plans)) { const u = v.t[0]?.[1], e = db[k]; if (!u || !/^takanonim[^/]*\/.+\.pdf$/i.test(u)) continue; if (e && e.v === V && !(e.e === 404 && e.d <= old)) continue; const g = k.slice(0, 3); if (!by.has(g)) by.set(g, []); by.get(g).push([k, u]); }
 // חדש קודם, לסירוגין בין מרחבי התכנון, כדי שכל הארץ תתקדם יחד
 for (const a of by.values()) a.sort((x, y) => y[0].localeCompare(x[0])); const queue = []; for (let i = 0, more = true; more; i++) { more = false; for (const a of by.values()) if (a[i]) { queue.push(a[i]); more = true; } }
-const first = (process.env.FIRST || "").split(/[\s,]+/).filter(Boolean); queue.sort((a, b) => first.includes(b[0]) - first.includes(a[0]));
+const first = (process.env.FIRST || "").split(/[\s,]+/).filter(Boolean); const rank = k => first.includes(k) ? 2 : first.includes(k.slice(0, 3)) ? 1 : 0; queue.sort((a, b) => rank(b[0]) - rank(a[0]));   // תוכנית או מרחב תכנון (3 ספרות)
 async function read(buf) { const doc = await getDocument({ data: new Uint8Array(buf), useSystemFonts: false, verbosity: 0 }).promise, out = []; for (let i = 1; i <= doc.numPages; i++) { const p = await doc.getPage(i); out.push({ it: (await p.getTextContent()).items.filter(t => t.str.trim()).map(t => [Math.round(t.transform[4]), Math.round(t.transform[5]), Math.round(t.width), t.str]) }); } await doc.destroy(); return out; }
 let n = 0, fails = 0, pauses = 0, error = ""; const start = Date.now(), LIMIT = 270 * 60e3; const c = { ok: 0, none: 0, 404: 0, bad: 0 };
 for (const [k, u] of queue.slice(0, BUDGET)) {

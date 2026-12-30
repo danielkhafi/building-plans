@@ -7,7 +7,7 @@ import datetime as dt, gzip, json, os, pathlib, re, sys, time, requests
 API = "https://apps.land.gov.il/TabaSearch/api//SerachPlans/GetPlans"
 OUT = pathlib.Path("docs_out"); BUDGET = int(os.environ.get("BUDGET", "60")); RECENT, START, CAP = 45, dt.date(2011, 1, 1), 150
 S = requests.Session(); S.headers["User-Agent"] = "building-plans-map/1.0 (+https://github.com/danielkhafi/building-plans)"
-BASE, FILES_BUDGET = "https://apps.land.gov.il/IturTabotData/", int(os.environ.get("FILES", "900"))
+BASE, FILES_BUDGET = "https://apps.land.gov.il/IturTabotData/", int(os.environ.get("FILES", "20"))
 class Blocked(Exception): pass
 used = errors = 0
 
