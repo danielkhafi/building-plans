@@ -2,15 +2,16 @@
 
 קווי מתאר, גובה וקומות: OpenStreetMap (Geofabrik), ODbL. קומות בבאר שבע: עיריית באר שבע, data.gov.il.
 תל אביב לא נשמרת כאן: האתר שולף אותה ישירות מהעירייה.
-כל מבנה: [מקור, ערך, [x,y,dx,dy...]]. מקור: 0 חסר, 1 גובה מ-OSM (מטרים), 2 קומות מ-OSM, 3 קומות מעיריית באר שבע.
+כל מבנה: [מקור, ערך, [x,y,dx,dy...]]. מקור: 0 חסר, 1 גובה מ-OSM (מטרים), 2 קומות מ-OSM, 3 קומות מעיריית באר שבע, 4 גובה מוערך מלוויין (3D-GloBFP, CC BY 4.0).
 """
 import collections, datetime as dt, json, math, pathlib, re, shutil, sys, time, urllib.error, urllib.request
-import osmium
+import numpy as np, osmium, pyogrio, shapely, zipfile
 sys.path.insert(0, str(pathlib.Path(__file__).parent))
 from update import get, GOV
 
 OUT, PBF, STEP, Q = pathlib.Path("bld_out"), "israel.osm.pbf", 0.02, 1e6
 URL = "https://download.geofabrik.de/asia/israel-and-palestine-latest.osm.pbf"
+GLOB = [54039716, 54039737, 54039935, 59355578, 59355824, 54039944, 54039695]   # figshare 28890593: המשבצות שנוגעות בישראל
 SKIP = {"no", "demolished", "razed", "ruins", "collapsed", "construction", "proposed"}
 
 def number(s, lo, hi):
@@ -62,6 +63,30 @@ def main():
         bs = {"rows": len(pts), "matched": len(hit)}; print("באר שבע", bs)
     except Exception as e: bs = {"error": str(e)[:120]}; print("באר שבע נכשלה", e)
 
+    # ---- הערכה לוויינית, רק למבנה שאין לו מקור אחר ----
+    need = [i for i, b in enumerate(B) if b[0] == 0]; polys = shapely.make_valid(np.array([shapely.Polygon(B[i][2]) for i in need])); tree = shapely.STRtree(polys); est = {}; read = 0
+    for n in GLOB:
+        z, d = pathlib.Path(f"g{n}.zip"), pathlib.Path(f"g{n}")
+        for i in range(4):
+            try: z.write_bytes(urllib.request.urlopen(urllib.request.Request(f"https://ndownloader.figshare.com/files/{n}", headers={"User-Agent": "building-plans-map/1.0"}), timeout=300).read()); break
+            except (urllib.error.URLError, ConnectionError, TimeoutError):
+                if i == 3: raise
+                time.sleep(30)
+        zipfile.ZipFile(z).extractall(d); shp = next(d.rglob("*.shp")); info = pyogrio.read_info(shp); print(shp.name, info["features"], list(info["fields"]), info["crs"])
+        f = pyogrio.read_dataframe(shp); col = next(c for c in f.columns if c.lower() in ("height", "heights", "h", "bh", "pred_h", "pre_height")); f = f[(f[col] > 0) & (f[col] < 300)]; read += len(f)
+        if f.crs and f.crs.to_epsg() != 4326: f = f.to_crs(4326)
+        g = shapely.make_valid(f.geometry.values.to_numpy() if hasattr(f.geometry.values, "to_numpy") else np.array(f.geometry.values)); h = f[col].to_numpy(float); a = shapely.area(g)
+        gi, pi = tree.query(g, predicate="intersects")
+        ov = shapely.area(shapely.intersection(g[gi], polys[pi]))
+        for p, w, hh in zip(pi, ov, h[gi]):
+            if w > 0: e = est.setdefault(p, [0, 0]); e[0] += w; e[1] += w * hh
+        shutil.rmtree(d); z.unlink()
+    pa = shapely.area(polys)
+    for p, (w, wh) in est.items():
+        if w >= .3 * pa[p]: B[need[p]][0], B[need[p]][1] = 4, round(max(2.0, wh / w), 1)
+    print("3D-GloBFP", read, "הותאמו", sum(b[0] == 4 for b in B), "מתוך", len(need))
+    if sum(b[0] == 4 for b in B) < .3 * len(need): raise SystemExit("התאמה נמוכה מדי, לא מפרסמים")
+
     if len(B) < 300000: raise SystemExit("מעט מדי מבנים, לא מפרסמים")
     tiles = collections.defaultdict(list)
     for s, v, r in B:
@@ -73,7 +98,7 @@ def main():
     shutil.rmtree(OUT, ignore_errors=True); OUT.mkdir()
     for (x, y), b in tiles.items(): (OUT / f"b_{x}_{y}.json").write_text(json.dumps(b, separators=(",", ":")))
     c = collections.Counter(b[0] for b in B)
-    (OUT / "meta.json").write_text(json.dumps({"checked": dt.datetime.now(dt.timezone.utc).isoformat()[:19] + "Z", "osm": stamp, "total": len(B), "missing": c[0], "height": c[1], "levels": c[2], "br7": bs, "tiles": sorted(f"{x}_{y}" for x, y in tiles)}, ensure_ascii=False))
+    (OUT / "meta.json").write_text(json.dumps({"checked": dt.datetime.now(dt.timezone.utc).isoformat()[:19] + "Z", "osm": stamp, "total": len(B), "missing": c[0], "height": c[1], "levels": c[2], "satellite": c[4], "br7": bs, "tiles": sorted(f"{x}_{y}" for x, y in tiles)}, ensure_ascii=False))
     print("tiles", len(tiles), "MB", sum(f.stat().st_size for f in OUT.iterdir()) / 1e6)
 
 if __name__ == "__main__": main()

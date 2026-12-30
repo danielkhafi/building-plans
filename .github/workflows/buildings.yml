@@ -17,12 +17,12 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
-      - run: pip install -q requests pyproj osmium
+      - run: pip install -q requests pyproj osmium numpy shapely geopandas pyogrio
       - run: python -u scripts/buildings.py
       - name: פרסום לענף buildings, בלי היסטוריה
         run: |
           cd bld_out && git init -q -b buildings
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          echo "מבנים קיימים. © התורמים ל-OpenStreetMap, ODbL 1.0. קומות בבאר שבע: עיריית באר שבע, data.gov.il." > README.md
+          echo "מבנים קיימים. © התורמים ל-OpenStreetMap, ODbL 1.0. קומות בבאר שבע: עיריית באר שבע, data.gov.il. הערכת גובה: Che et al. 2024, 3D-GloBFP, CC BY 4.0." > README.md
           git add -A && git commit -qm "מבנים קיימים" && git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" buildings
