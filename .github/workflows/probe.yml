@@ -6,11 +6,19 @@ jobs:
     timeout-minutes: 30
     steps:
       - run: |
-          curl -s https://zenodo.org/api/records/12674244 -o r.json
-          python3 -c "
-          import json;r=json.load(open('r.json'));print('PROBE',r['metadata'].get('license'),r['metadata'].get('publication_date'),[ (f['key'],f['size']) for f in r['files'] if f['key'][0] in 'IPL'])"
-          curl -s https://zenodo.org/records/15487037/files/data_links.txt?download=1 | head -40 | sed 's/^/PROBE /'
-          curl -s "https://zenodo.org/records/15487037/files/readme.txt?download=1" | head -60 | sed 's/^/PROBE /'
-          sudo apt-get install -y -qq unrar gdal-bin >/dev/null 2>&1
-          curl -sL "https://zenodo.org/records/12674244/files/Israel.rar?download=1" -o i.rar; ls -la i.rar; mkdir i; unrar x -idq i.rar i/ || 7z x -oi i.rar; find i -type f | head -20 | sed 's/^/PROBE /'
-          for f in $(find i -name '*.shp' | head -2); do ogrinfo -so -al "$f" | head -60 | sed 's/^/PROBE /'; ogrinfo -al -limit 3 "$f" | grep -A8 OGRFeature | cut -c1-200 | sed 's/^/PROBE /'; done
+          curl -s "https://zenodo.org/records/15487037/files/data_links.txt?download=1" -o l.txt; cat -A l.txt | cut -c1-200 | grep -v '^\$$' | sed 's/^/PROBE /'
+          python3 - <<'P'
+          import json,urllib.request,re
+          t=open('l.txt',encoding='utf8',errors='ignore').read()
+          ids=sorted(set(re.findall(r'figshare\.(\d+)|figshare\.com/\S*?/(\d+)',t)))
+          for a,b in ids:
+              i=a or b
+              for pg in range(1,8):
+                  try: r=json.load(urllib.request.urlopen(f'https://api.figshare.com/v2/articles/{i}/files?page={pg}&page_size=1000'))
+                  except Exception as e: print('PROBE',i,e); break
+                  for f in r:
+                      m=re.match(r'(\d+)_(-?[\d.]+)_(-?[\d.]+)_(-?[\d.]+)_(-?[\d.]+)_(.*)',f['name'])
+                      if m and float(m[2])<35.9 and float(m[4])>34.2 and float(m[3])<33.4 and float(m[5])>29.4: print('PROBE HIT',i,f['name'],f['size'],f['download_url'])
+                  if pg==1: print('PROBE',i,len(r),r[0]['name'] if r else '')
+                  if len(r)<1000: break
+          P
