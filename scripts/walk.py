@@ -52,11 +52,13 @@ class Dem:
                 try: fetch(f"https://copernicus-dem-30m.s3.amazonaws.com/{n}/{n}.tif", n + ".tif")
                 except Exception as e: print("dem", n, e); continue
                 with rasterio.open(n + ".tif") as r: a = r.read(1).astype("float32"); s.g[(x, y)] = (a, r.bounds)
+        # לחישובי צל: החלקה חזקה יותר, כדי שמגדלים לא ייראו כגבעות
+        s.soft = {k: (ndimage.gaussian_filter(ndimage.percentile_filter(a, 20, size=5), 2), b) for k, (a, b) in s.g.items()}
         # אחוזון נמוך בחלון של כ-90 מ' ואז החלקה: קירוב לקרקע בין מבנים
         for k, (a, b) in s.g.items(): s.g[k] = (ndimage.gaussian_filter(ndimage.percentile_filter(a, 25, size=3), 1.2), b)
-    def at(s, lon, lat):
+    def at(s, lon, lat, soft=False):
         z = np.full(len(lon), np.nan, "float32"); ix, iy = np.floor(lon).astype(int), np.floor(lat).astype(int)
-        for (x, y), (a, b) in s.g.items():
+        for (x, y), (a, b) in (s.soft if soft else s.g).items():
             m = (ix == x) & (iy == y)
             if m.any():
                 h, w = a.shape; c = (lon[m] - b.left) / (b.right - b.left) * w - .5; r = (b.top - lat[m]) / (b.top - b.bottom) * h - .5
@@ -140,7 +142,7 @@ def main():
                 p = [(x[1], x[2]) for x in r[s:i + 1]]; p = [p[j] for j in thin(p, 1.8e-5)]; chains.append((p, fl)); s = i
     del ways, use
     n = sum(len(c[0]) for c in chains); lon = np.fromiter((p[0] for c in chains for p in c[0]), "float64", n); lat = np.fromiter((p[1] for c in chains for p in c[0]), "float64", n)
-    z = Dem().at(lon, lat); print("no height", float(np.isnan(z).mean()))
+    dem = Dem(); z = dem.at(lon, lat); print("no height", float(np.isnan(z).mean()))
     if np.isnan(z).mean() > .02: raise SystemExit("חסר גובה, לא מפרסמים")
     print("chains", len(chains), "vertices", n, "no height", int(np.isnan(z).sum()))
     tiles = collections.defaultdict(lambda: {"c": [], "s": [], "p": []}); at = 0
@@ -159,7 +161,10 @@ def main():
         for k, q in by.items():
             if k in tiles: tiles[k]["p"].append([c, name, i] + [round(v) for x, y in q for v in ((x - k[0] * STEP) * Q, (y - k[1] * STEP) * Q)])
     shutil.rmtree(OUT, ignore_errors=True); OUT.mkdir(); size = 0
+    N = 41
     for (x, y), t in tiles.items():
+        gx, gy = np.meshgrid(x * STEP + np.arange(N) * STEP / (N - 1), y * STEP + np.arange(N) * STEP / (N - 1))   # שורה = קו רוחב, מדרום לצפון
+        h = dem.at(np.minimum(gx.ravel(), 35.99999), gy.ravel(), True); t["g"] = [None if v != v else round(float(v) * 10) for v in h]
         b = gzip.compress(json.dumps(t, ensure_ascii=False, separators=(",", ":")).encode(), 9, mtime=0); size += len(b); (OUT / f"{x}_{y}.json.gz").write_bytes(b)
     meta = {"built": dt.datetime.now(dt.timezone.utc).isoformat()[:19] + "Z", "osm": stamp[:10], "edu": edu_at, "bus": bus_at, "step": STEP, "tiles": sorted(f"{x}_{y}" for x, y in tiles), "counts": {**osm, **off}, "edu_skipped": skipped, "no_height": round(float(np.isnan(z).mean()), 4)}
     (OUT / "meta.json").write_text(json.dumps(meta, ensure_ascii=False, separators=(",", ":"))); print("tiles", len(tiles), "MB", size / 1e6)
