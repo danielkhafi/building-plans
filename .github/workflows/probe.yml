@@ -1,0 +1,16 @@
+name: probe
+on: { push: { branches: [main], paths: [".github/workflows/probe.yml"] } }
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - run: |
+          curl -s https://zenodo.org/api/records/12674244 -o r.json
+          python3 -c "
+          import json;r=json.load(open('r.json'));print('PROBE',r['metadata'].get('license'),r['metadata'].get('publication_date'),[ (f['key'],f['size']) for f in r['files'] if f['key'][0] in 'IPL'])"
+          curl -s https://zenodo.org/records/15487037/files/data_links.txt?download=1 | head -40 | sed 's/^/PROBE /'
+          curl -s "https://zenodo.org/records/15487037/files/readme.txt?download=1" | head -60 | sed 's/^/PROBE /'
+          sudo apt-get install -y -qq unrar gdal-bin >/dev/null 2>&1
+          curl -sL "https://zenodo.org/records/12674244/files/Israel.rar?download=1" -o i.rar; ls -la i.rar; mkdir i; unrar x -idq i.rar i/ || 7z x -oi i.rar; find i -type f | head -20 | sed 's/^/PROBE /'
+          for f in $(find i -name '*.shp' | head -2); do ogrinfo -so -al "$f" | head -60 | sed 's/^/PROBE /'; ogrinfo -al -limit 3 "$f" | grep -A8 OGRFeature | cut -c1-200 | sed 's/^/PROBE /'; done
