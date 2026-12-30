@@ -56,6 +56,8 @@ function onClick(e) {
   for (const p of plans) { const b = el("button", { className: "p dot", type: "button", textContent: p.name || p.number }); b.style.setProperty("--c", color(p.status)); b.onclick = () => { popup.remove(); view("plans"); select(p.id, true); }; box.append(b); }
   const go = el("button", { className: "primary", type: "button", textContent: "חיפוש סביב הנקודה" }); go.onclick = () => { popup.remove(); here(); }; box.append(go);
   popup = new maplibregl.Popup({ maxWidth: "300px" }).setLngLat(e.lngLat).setDOMContent(box).addTo(map);
+  const m = $("map").getBoundingClientRect(), q = popup.getElement().getBoundingClientRect(), dx = q.left < m.left + 6 ? q.left - m.left - 6 : q.right > m.right - 6 ? q.right - m.right + 6 : 0, dy = q.top < m.top + 6 ? q.top - m.top - 6 : q.bottom > m.bottom - 6 ? q.bottom - m.bottom + 6 : 0;
+  if (dx || dy) map.panBy([dx, dy], { duration: 200 });
 }
 function circle([lon, lat], m) {
   const pts = [], R = 6371008.8, d = m / R, la = lat * Math.PI / 180, lo = lon * Math.PI / 180;

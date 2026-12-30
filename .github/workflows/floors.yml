@@ -23,7 +23,7 @@ jobs:
           git clone -q --depth 1 -b docs "https://github.com/${{ github.repository }}.git" docs_in
           git clone -q --depth 1 -b floors "https://github.com/${{ github.repository }}.git" floors_out && rm -rf floors_out/.git || mkdir -p floors_out
       - run: node scripts/floors.mjs
-        env: { BUDGET: "${{ github.event_name == 'push' && '150' || '1500' }}" }
+        env: { BUDGET: "${{ github.event_name == 'push' && '80' || '1500' }}", FIRST: "501-1308303 101-1506476 502-0725861 605-0168575 304-1234988 410-0780841 503-0153338 408-1091750 254-1203405 257-1361153" }
       - name: פרסום לענף floors, בלי היסטוריה
         run: |
           cd floors_out && git init -q -b floors

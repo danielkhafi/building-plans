@@ -13,15 +13,16 @@ for (const [k, v] of Object.entries(plans)) { const u = v.t[0]?.[1], e = db[k]; 
 for (const a of by.values()) a.sort((x, y) => y[0].localeCompare(x[0])); const queue = []; for (let i = 0, more = true; more; i++) { more = false; for (const a of by.values()) if (a[i]) { queue.push(a[i]); more = true; } }
 const first = (process.env.FIRST || "").split(/[\s,]+/).filter(Boolean); queue.sort((a, b) => first.includes(b[0]) - first.includes(a[0]));
 async function read(buf) { const doc = await getDocument({ data: new Uint8Array(buf), useSystemFonts: false, verbosity: 0 }).promise, out = []; for (let i = 1; i <= doc.numPages; i++) { const p = await doc.getPage(i); out.push({ it: (await p.getTextContent()).items.filter(t => t.str.trim()).map(t => [Math.round(t.transform[4]), Math.round(t.transform[5]), Math.round(t.width), t.str]) }); } await doc.destroy(); return out; }
-let n = 0, fails = 0, error = ""; const c = { ok: 0, none: 0, 404: 0, bad: 0 };
+let n = 0, fails = 0, pauses = 0, error = ""; const start = Date.now(), LIMIT = 270 * 60e3; const c = { ok: 0, none: 0, 404: 0, bad: 0 };
 for (const [k, u] of queue.slice(0, BUDGET)) {
-  let r; try { r = await fetch(BASE + u.split("/").map(encodeURIComponent).join("/"), { headers: { "User-Agent": UA }, signal: AbortSignal.timeout(60e3) }); }
-  catch (e) { if (++fails >= 3) { error = "אתר הרשות הפסיק לענות"; break; } await sleep(300e3); continue; }
+  if (Date.now() - start > LIMIT) { error = "נגמר הזמן להיום"; break; } if (pauses >= 6) { error = "אתר הרשות מפסיק לענות לסירוגין"; break; }
+  let r; try { r = await fetch(BASE + u.split("/").map(encodeURIComponent).join("/"), { headers: { "User-Agent": UA }, signal: AbortSignal.timeout(40e3) }); }
+  catch (e) { if (++fails >= 3) { error = "אתר הרשות הפסיק לענות"; break; } pauses++; console.log("הפסקה אחרי", n, "ב-" + Math.round((Date.now() - start) / 6e4), "דקות"); await sleep(300e3); continue; }
   if ([401, 403, 429].includes(r.status)) { error = "HTTP " + r.status; break; }
   if (r.status === 404) { db[k] = { v: V, d: today, e: 404 }; c[404]++; }
   else if (r.ok) { try { const pages = await read(await r.arrayBuffer()), num = k, txt = pages[0].it.map(t => t[3]).join(" "); const x = rights(pages); if (/^\d{3}-\d{7}$/.test(num) && !pages.some(p => p.it.some(t => t[3].includes(num))) && !txt.includes(num)) { db[k] = { v: V, d: today, e: "number" }; c.bad++; } else { db[k] = { v: V, d: today, r: x.r }; if (!x.r.length) db[k].e = "table"; c[x.r.length ? "ok" : "none"]++; } } catch (e) { db[k] = { v: V, d: today, e: "pdf" }; c.bad++; } }
-  else { if (++fails >= 3) { error = "HTTP " + r.status; break; } await sleep(300e3); continue; }
-  fails = 0; n++; if (n % 50 === 0) console.log(n, JSON.stringify(c)); await sleep(GAP);
+  else { if (++fails >= 3) { error = "HTTP " + r.status; break; } pauses++; console.log("הפסקה אחרי", n, "ב-" + Math.round((Date.now() - start) / 6e4), "דקות"); await sleep(300e3); continue; }
+  fails = 0; n++; if (n % 20 === 0) console.log(n, JSON.stringify(c)); await sleep(GAP);
 }
 const shard = k => { const m = /^(\d{3})-0*(\d+)/.exec(k); return m ? `${m[1]}_${+m[2] % 8}` : "x"; }, sh = {};
 for (const [k, v] of Object.entries(db)) (sh[shard(k)] ||= {})[k] = v;
