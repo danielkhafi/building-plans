@@ -23,7 +23,8 @@ const area = r => { let a = 0; const k = Math.cos(r[0][1] * K) * M; for (let i =
 function existing(src, val, ring) {
   if (src === 1) return { k: "e", h: val, ring, why: "גובה שהוזן ב-OpenStreetMap. דרך המדידה לא ידועה" };
   if (src === 2 || src === 3) return { k: "e", h: rd(val * PER), f: val, ring, why: `${num(val, 1)} קומות (${src === 2 ? "OpenStreetMap" : "עיריית באר שבע"}) × ${PER} מ'` };
-  return { k: "x", h: 0, ring, why: "אין גובה ואין מספר קומות במקור (OpenStreetMap)" };
+  if (src === 4) return { k: "e", h: val, ring, sat: 1, why: "הערכה מתצלומי לוויין, שנת 2020 (3D-GloBFP). בבדיקה בתל אביב חציון הסטייה היה כ-5 מ', ובמגדלים הרבה יותר" };
+  return { k: "x", h: 0, ring, why: "אין גובה, קומות או הערכה במקורות" };
 }
 async function tlv(x, y) {
   return once(`tlv${x}_${y}`, async () => {
@@ -165,11 +166,11 @@ function render() {
   }
   kids.push(el("details", {}, el("summary", { textContent: "איך נקבע הגובה" }), el("ul", {},
     el("li", { textContent: "מדוד: גובה מבנה שפרסמה עיריית תל אביב-יפו. ביתר הערים לא נמצאה מדידה פתוחה לשימוש." }),
-    el("li", { textContent: `משוער: מספר קומות כפול ${PER} מ', או גובה שהוזן ב-OpenStreetMap.` }),
-    el("li", { textContent: "חסר: אין גובה ואין קומות. מוצג רק קו המתאר." }),
+    el("li", { textContent: `משוער: מספר קומות כפול ${PER} מ', גובה שהוזן ב-OpenStreetMap, או הערכה מתצלומי לוויין משנת 2020. בבדיקה מול 4,081 מבנים שנמדדו בתל אביב, חציון הסטייה של ההערכה הלוויינית היה כ-5 מ'. במגדלים הסטייה גדולה בהרבה.` }),
+    el("li", { textContent: "חסר: אין אף מקור לגובה. מוצג רק קו המתאר." }),
     el("li", { textContent: "מתוכנן: הגובה או הקומות המרביים מטבלת הזכויות של התוכנית. הבסיס לפי שטחי הבנייה, והוא ממורכז בתא השטח. בפועל אפשר שייבנו כמה בניינים, או שכבר נבנו." }),
     el("li", { textContent: "הקרקע מוצגת כמישור." }))));
-  if (S.meta) kids.push(el("p", { className: "muted", textContent: `© התורמים ל-OpenStreetMap, נכון ל-${(S.meta.osm || S.meta.checked).slice(0, 10).split("-").reverse().map(Number).join("/")}. עיריית תל אביב-יפו (Data Tel-Aviv), עיריית באר שבע (data.gov.il). הוראות: רשות מקרקעי ישראל ומינהל התכנון.` }));
+  if (S.meta) kids.push(el("p", { className: "muted", textContent: `© התורמים ל-OpenStreetMap, נכון ל-${(S.meta.osm || S.meta.checked).slice(0, 10).split("-").reverse().map(Number).join("/")}. עיריית תל אביב-יפו (Data Tel-Aviv), עיריית באר שבע (data.gov.il). הערכה לוויינית: Che et al. 2024, 3D-GloBFP, CC BY 4.0. הוראות: רשות מקרקעי ישראל ומינהל התכנון.` }));
   const opened = [...box.querySelectorAll("details")].map(d => d.open && d.querySelector("summary").textContent.slice(0, 8)); box.replaceChildren(...kids); box.querySelectorAll("details").forEach(d => { if (opened.includes(d.querySelector("summary").textContent.slice(0, 8))) d.open = true; });
 }
 function open(on) {
