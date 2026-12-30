@@ -1,0 +1,28 @@
+name: update-buildings
+on:
+  schedule:
+    - cron: "41 4 * * 0"
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["scripts/buildings.py", ".github/workflows/buildings.yml"]
+permissions:
+  contents: write
+concurrency: update-buildings
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -q requests pyproj osmium
+      - run: python -u scripts/buildings.py
+      - name: פרסום לענף buildings, בלי היסטוריה
+        run: |
+          cd bld_out && git init -q -b buildings
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          echo "מבנים קיימים. © התורמים ל-OpenStreetMap, ODbL 1.0. קומות בבאר שבע: עיריית באר שבע, data.gov.il." > README.md
+          git add -A && git commit -qm "מבנים קיימים" && git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" buildings
