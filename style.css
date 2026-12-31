@@ -72,3 +72,5 @@ dialog h2{margin:0 0 8px;font-size:23px}dialog h3{margin:14px 0 4px;font-size:17
 .stime{display:flex;gap:12px;align-items:center}.stime b{flex:none;width:86px;font-variant-numeric:tabular-nums}.stime input{flex:1;height:32px;accent-color:var(--blue);direction:rtl}.sends{display:flex;justify-content:space-between;margin-top:-8px}
 .sbar{position:relative;height:16px;border-radius:4px;background:#4d5a78;overflow:hidden;margin:4px 0}.sbar i{position:absolute;top:0;bottom:0;background:#ffc93c}.sday .ph{display:flex;justify-content:space-between}
 #permits{display:flex;flex-direction:column;gap:10px}#permits[hidden],#shade[hidden],#walk[hidden]{display:none}#permits h2{font-size:18px;margin:8px 0 0}#permits p{margin:0}.plink{display:flex;align-items:center;justify-content:center;min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:8px;text-decoration:none;font-weight:600;text-align:center}.plink.main{background:var(--blue);border-color:var(--blue);color:#fff}
+
+.tag{background:#fde7f3;color:#9c0060;border-radius:4px;padding:0 7px;font-weight:600}

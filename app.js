@@ -105,7 +105,7 @@ async function paintPlans() {
 }
 
 /* ---------- חיפוש ---------- */
-function say(t, err) { const s = $("status"); s.className = err ? "err" : ""; s.replaceChildren(...[].concat(t).filter(Boolean).map(x => el("p", { textContent: x }))); }
+function say(t, err) { const s = $("status"); s.className = err ? "err" : ""; s.replaceChildren(...[].concat(t).filter(Boolean).map(x => x instanceof Node ? x : el("p", { textContent: x }))); }
 const radius = () => +document.querySelector("[name=r]:checked").value;
 function begin() { if (S.ctl) S.ctl.abort(); S.ctl = new AbortController(); $("choices").hidden = true; return S.ctl.signal; }
 function searchPoint(c, label) { S.kind = "point"; return run({ geometry: { type: "Point", coordinates: c }, distance: radius() }, label); }
@@ -117,9 +117,13 @@ async function run(area, label, note) {
   fit(area.geometry.type === "Point" ? circle(area.geometry.coordinates, area.distance) : area.geometry, area.distance && area.geometry.type !== "Point" ? 120 : 40);
   say("מחפש תוכניות במינהל התכנון. באזור גדול זה יכול לקחת חצי דקה.");
   try {
+    const rq = C.renewal().then(m => { S.renewal = m; S.renewalErr = false; }, () => { S.renewalErr = true; });
     const d = await C.plansIn(area, (a, b) => b > 1000 && say(`טוען תוכניות: ${num(a)} מתוך ${num(b)}`), signal);
     if (signal.aborted) return;
+    await Promise.race([rq, new Promise(r => setTimeout(r, 4000))]);
+    if (signal.aborted) return;
     S.data = d; buildFilters(); apply();
+    if (!S.renewal && !S.renewalErr) rq.then(() => { if (S.data === d) apply(); });
   } catch (e) { if (e.name !== "AbortError") say(["מינהל התכנון: " + e.message, "אין כרגע תוצאות להציג. אפשר לנסות שוב בעוד כמה דקות."], true); }
 }
 $("formAddr").onsubmit = async e => {
@@ -181,18 +185,19 @@ function range() {
   const n = new Date(); return [Date.UTC(n.getFullYear() - +v, n.getMonth(), n.getDate()), null];
 }
 $("period").onchange = () => { $("custom").hidden = $("period").value !== "custom"; apply(); };
-for (const i of ["from", "to", "undated"]) $(i).onchange = apply;
-$("reset").onclick = () => { S.statuses = new Set([C.APPROVED]); S.uses.clear(); $("period").value = "5"; $("custom").hidden = true; $("from").value = $("to").value = ""; $("undated").checked = false; if (S.data) buildFilters(); apply(); };
+for (const i of ["from", "to", "undated", "renewal"]) $(i).onchange = apply;
+$("reset").onclick = () => { S.statuses = new Set([C.APPROVED]); S.uses.clear(); $("period").value = "10"; $("renewal").checked = true; $("custom").hidden = true; $("from").value = $("to").value = ""; $("undated").checked = false; if (S.data) buildFilters(); apply(); };
 function filterText() {
   const p = $("period"), per = p.value === "custom" ? [$("from").value && "מ-" + C.fmt(Date.parse($("from").value)), $("to").value && "עד " + C.fmt(Date.parse($("to").value))].filter(Boolean).join(" ") || "כל התאריכים" : p.selectedOptions[0].text;
   const st = [...S.statuses]; return [st.length === 1 ? (st[0] === C.APPROVED ? "מאושרות" : st[0]) : st.length ? st.length + " סטטוסים" : "לא נבחר סטטוס", per, S.uses.size ? S.uses.size + " ייעודים" : ""].filter(Boolean).join(", ");
 }
+const ren = p => S.renewal && S.renewal.get(C.planKey(p.number));
 function apply() {
   $("filterSum").textContent = filterText(); $("usesClear").hidden = !S.uses.size;
   if (!S.data) return;
   const [from, to] = range();
-  const r = C.filter(S.data.plans, { statuses: S.statuses, uses: S.uses, from, to, undated: $("undated").checked });
-  S.shown = r.list; S.undated = r.undated; if (!S.shown.some(p => p.id === S.sel)) S.sel = null;
+  const r = C.filter(S.data.plans, { statuses: S.statuses, uses: S.uses, from, to, undated: $("undated").checked, always: $("renewal").checked ? p => !!ren(p) : null });
+  S.shown = r.list; S.undated = r.undated; S.dated = r.dated; if (!S.shown.some(p => p.id === S.sel)) S.sel = null;
   render(); summary(); paintPlans(); window.Build.plans(S.shown); window.Shade.plans(S.shown);
 }
 function summary() {
@@ -201,6 +206,10 @@ function summary() {
   let err = false;
   if (d.plans.length !== d.total) { t.push(`שימו לב: המקור החזיר רק ${num(d.plans.length)} מתוך ${num(d.total)}. הרשימה חלקית.`); err = true; }
   if (S.undated && !$("undated").checked) t.push(`עוד ${num(S.undated)} תוכניות מתאימות אינן מוצגות כי אין להן תאריך במקור. אפשר להציג אותן במסננים.`);
+  const rn = S.shown.filter(ren).length;
+  if (rn) t.push(rn === 1 ? "אחת מהתוכניות המוצגות היא מתחם פינוי־בינוי, והיא מסומנת ברשימה." : `${num(rn)} מהתוכניות המוצגות הן מתחמי פינוי־בינוי, והן מסומנות ברשימה.`);
+  if (S.renewalErr) t.push("מאגר הפינוי־בינוי של משרד הבינוי לא זמין כרגע, ולכן אין סימון של מתחמים.");
+  if (S.dated) { const b = el("button", { type: "button", className: "link", textContent: "להציג את כל התאריכים" }); b.onclick = () => { $("period").value = "all"; $("custom").hidden = true; apply(); }; t.push(el("p", {}, `עוד ${num(S.dated)} תוכניות מתאימות מוסתרות בגלל מסנן התאריכים. `, b)); }
   if (S.missing) t.push(`ל-${num(S.missing)} תוכניות אין גבול במקור, והן מופיעות רק ברשימה.`);
   if (!S.shown.length && d.total) t.push("אפשר להרחיב את התאריך או הסטטוס במסננים.");
   say(t, err);
@@ -214,6 +223,11 @@ function details(p) {
   row("מספר", p.number); row("סטטוס", p.status + (p.sub ? ` (${p.sub})` : ""));
   row("תאריך אישור", p.approved ? (p.dateKind === "approval" ? C.fmt(p.date) : "חסר במקור") : "לא אושרה");
   row("פרסום ברשומות", p.published ? C.fmt(p.published) : p.approved ? "חסר במקור" : ""); row("עדכון אחרון", C.fmt(p.updated));
+  for (const r of ren(p) || []) {
+    row("פינוי־בינוי", [r.name && "מתחם " + r.name, r.status].filter(Boolean).join(": "));
+    row("דירות במתחם", [r.now && r.now + " קיימות", r.next && r.next + " מוצעות"].filter(Boolean).join(", "));
+    row("היתרים", r.permits ? r.permits + ' יח"ד' : "לא צוינו במקור"); row("הוכרז", r.declared);
+  }
   row("סוג", p.type); row("מקום", [p.town, p.district && "מחוז " + p.district].filter(Boolean).join(", "));
   row("שטח", p.dunam ? num(p.dunam) + " דונם" : ""); row("ייעודים", p.uses.join(", ") || "חסר במקור");
   if (p.quant.length) for (const q of p.quant) row(q.label, num(q.value)); else row("יחידות ושטחים", "לא צוינו במקור");
@@ -228,7 +242,7 @@ function render() {
     const b = el("button", { type: "button", className: "plan" }, el("b", { textContent: p.name || p.number }));
     const st = el("span", { className: "dot", textContent: p.status }); st.style.setProperty("--c", color(p.status));
     const u = p.quant.find(q => q.key === "quantity_delta_120");
-    b.append(el("span", { className: "meta" }, st, el("span", { textContent: dateText(p) }), u ? el("span", { textContent: `שינוי יח"ד: ${num(u.value)}` }) : null, el("span", { textContent: p.number })));
+    b.append(el("span", { className: "meta" }, st, ren(p) ? el("span", { className: "tag", textContent: "פינוי־בינוי" }) : null, el("span", { textContent: dateText(p) }), u ? el("span", { textContent: `שינוי יח"ד: ${num(u.value)}` }) : null, el("span", { textContent: p.number })));
     b.ariaExpanded = String(p.id === S.sel); b.onclick = () => select(p.id === S.sel ? null : p.id);
     const li = el("li", { id: "p" + p.id }, b); if (p.id === S.sel) { li.className = "sel"; li.append(details(p)); } return li;
   }));
@@ -251,10 +265,10 @@ $("xls").onclick = async () => {
   try {
     await lib("vendor/xlsx.js"); const X = window.XLSX;
     const day = ms => ms == null ? "" : { t: "n", v: Math.round(ms / 864e5) + 25569, z: "dd/mm/yyyy" };
-    const head = ["מספר תוכנית", "שם", "סטטוס", "שלב", "תאריך אישור", "פרסום ברשומות", "עדכון אחרון", "ייעודים", ...C.QUANT.map(q => q[1]), "שטח (דונם)", "סוג", "יישוב", "מחוז", "קישור למקור"];
-    const rows = S.shown.map(p => [p.number, p.name, p.status, p.sub, p.dateKind === "approval" ? day(p.date) : "", day(p.published), day(p.updated), p.uses.join(", "), ...C.QUANT.map(q => { const v = p.quant.find(x => x.key === q[0]); return v ? v.value : ""; }), p.dunam ?? "", p.type, p.town, p.district, p.url ? { t: "s", v: p.url, l: { Target: p.url } } : ""]);
+    const head = ["מספר תוכנית", "שם", "סטטוס", "שלב", "תאריך אישור", "פרסום ברשומות", "עדכון אחרון", "ייעודים", ...C.QUANT.map(q => q[1]), "שטח (דונם)", "סוג", "יישוב", "מחוז", "פינוי־בינוי: מצב", "קישור למקור"];
+    const rows = S.shown.map(p => [p.number, p.name, p.status, p.sub, p.dateKind === "approval" ? day(p.date) : "", day(p.published), day(p.updated), p.uses.join(", "), ...C.QUANT.map(q => { const v = p.quant.find(x => x.key === q[0]); return v ? v.value : ""; }), p.dunam ?? "", p.type, p.town, p.district, (ren(p) || []).map(r => r.status).join("; "), p.url ? { t: "s", v: p.url, l: { Target: p.url } } : ""]);
     const ws = X.utils.aoa_to_sheet([head, ...rows]); ws["!cols"] = head.map((h, i) => ({ wch: [16, 44, 18, 16, 12, 14, 12, 40][i] || (i === head.length - 1 ? 48 : 14) })); ws["!autofilter"] = { ref: X.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: rows.length, c: head.length - 1 } }) };
-    const info = X.utils.aoa_to_sheet([["מקום", S.label], ["רדיוס (מטר)", S.area.distance || "לא רלוונטי"], ["מסננים", filterText()], ["נשלף בתאריך", new Date(S.data.at).toLocaleString("he-IL")], ["תוכניות באזור", S.data.total], ["תוכניות בקובץ", S.shown.length], ["לא נכללו: ללא תאריך", $("undated").checked ? 0 : S.undated], ["מקור", "מינהל התכנון, XPLAN"], ["מה חסר", "תוכניות שלא הוגשו באופן מקוון (לפני 2011), הודעות 77-78 והיתרי בנייה (קישור לחיפוש העירוני נמצא בלשונית היתרים). תא ריק או 0 במקור מוצג כריק."], ["מעמד", "מידע לא מחייב. יש לבדוק במבא\"ת."]]); info["!cols"] = [{ wch: 24 }, { wch: 90 }];
+    const info = X.utils.aoa_to_sheet([["מקום", S.label], ["רדיוס (מטר)", S.area.distance || "לא רלוונטי"], ["מסננים", filterText()], ["נשלף בתאריך", new Date(S.data.at).toLocaleString("he-IL")], ["תוכניות באזור", S.data.total], ["תוכניות בקובץ", S.shown.length], ["לא נכללו: ללא תאריך", $("undated").checked ? 0 : S.undated], ["לא נכללו: מסנן תאריכים", S.dated], ["מקור", "מינהל התכנון, XPLAN; פינוי־בינוי: משרד הבינוי והשיכון, data.gov.il"], ["מה חסר", "תוכניות שלא הוגשו באופן מקוון (לפני 2011), הודעות 77-78 והיתרי בנייה (קישור לחיפוש העירוני נמצא בלשונית היתרים). תא ריק או 0 במקור מוצג כריק."], ["מעמד", "מידע לא מחייב. יש לבדוק במבא\"ת."]]); info["!cols"] = [{ wch: 24 }, { wch: 90 }];
     const wb = X.utils.book_new(); wb.Workbook = { Views: [{ RTL: true }] }; X.utils.book_append_sheet(wb, ws, "תוכניות"); X.utils.book_append_sheet(wb, info, "מקור ומגבלות");
     const n = new Date(), z = x => String(x).padStart(2, "0"); const url = URL.createObjectURL(new Blob([X.write(wb, { type: "array", bookType: "xlsx" })], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
     const a = el("a", { href: url, download: `plans_${n.getFullYear()}-${z(n.getMonth() + 1)}-${z(n.getDate())}.xlsx` }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 30e3);

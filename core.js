@@ -102,16 +102,19 @@ function normalise(a) {
 
 /** f: {statuses:Set|null, uses:Set|null, from, to (ms או null), undated:boolean} */
 function filter(plans, f) {
-  let undated = 0;
+  let undated = 0, dated = 0;
   const out = plans.filter(p => {
+    if (f.always && f.always(p) && !(f.uses && f.uses.size)) return true;
     if (f.statuses && !f.statuses.has(p.status)) return false;
     if (f.uses && f.uses.size && !p.uses.some(u => f.uses.has(u))) return false;
     if (f.from == null && f.to == null) return true;
     if (p.date == null) { undated++; return !!f.undated; }
-    return (f.from == null || p.date >= f.from) && (f.to == null || p.date < f.to + 864e5);
+    const ok = (f.from == null || p.date >= f.from) && (f.to == null || p.date < f.to + 864e5);
+    if (!ok) dated++;
+    return ok;
   });
   out.sort((a, b) => (b.date || 0) - (a.date || 0) || a.number.localeCompare(b.number, "he"));
-  return { list: out, undated };
+  return { list: out, undated, dated };
 }
 
 let lastGeo = 0;
@@ -175,5 +178,24 @@ async function sourceDate(signal) {
 }
 const fmt = ms => ms == null ? "" : new Intl.DateTimeFormat("he-IL", { timeZone: "UTC", day: "numeric", month: "numeric", year: "numeric" }).format(ms).replace(/\./g, "/");
 
-root.Core = { plansIn, shapesFor, filter, address, parcel, sourceDate, fmt, normalise, APPROVED, QUANT };
+/** מתחמי התחדשות עירונית, משרד הבינוי והשיכון (data.gov.il). מפתח: מספר תוכנית בלי רווחים. */
+const RENEWAL = "https://data.gov.il/api/3/action/datastore_search?resource_id=f65a0daf-f737-49c5-9424-d378d52104f5";
+const planKey = s => clean(s).replace(/\s+/g, "");
+let renewalP = null;
+function renewal() {
+  return renewalP = renewalP || (async () => {
+    const by = new Map(); let got = 0, total = 1;
+    while (got < total) {
+      const d = await getJson(`${RENEWAL}&limit=5000&offset=${got}`), r = d.result;
+      if (!r || !r.records) throw new Error("המקור לא החזיר רשומות");
+      total = r.total; if (!r.records.length) break; got += r.records.length;
+      for (const x of r.records) { const k = planKey(x.MisparTochnit); if (!k) continue;
+        if (!by.has(k)) by.set(k, []);
+        by.get(k).push({ name: clean(x.ShemMitcham), status: clean(x.Status), now: clean(x.YachadKayam), next: clean(x.YachadMutza), permits: clean(x.SachHeterim), track: clean(x.Maslul), declared: clean(x.TaarichHachraza), works: clean(x.Bebitzua) }); }
+    }
+    return by;
+  })().catch(e => { renewalP = null; throw e; });
+}
+
+root.Core = { renewal, planKey, plansIn, shapesFor, filter, address, parcel, sourceDate, fmt, normalise, APPROVED, QUANT };
 })(typeof window !== "undefined" ? window : globalThis);
