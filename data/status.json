@@ -1,8 +1,8 @@
 {
- "checked": "2026-12-30T11:07:49+00:00",
+ "checked": "2026-12-31T10:49:25+00:00",
  "layers": {
   "lrt": {
-   "checked": "2026-12-30T11:07:49+00:00",
+   "checked": "2026-12-31T10:49:25+00:00",
    "official": {
     "lrt_line": "2026-03-22",
     "lrt_stat": "2026-11-16",
@@ -18,13 +18,13 @@
     "stop:existing": 69,
     "stop:planned": 245
    },
-   "fetched": "2026-12-30T11:07:49+00:00",
+   "fetched": "2026-12-31T10:49:25+00:00",
    "notes": [
     "69 התחנות הקיימות הן לפי מאגר הרשת הפעילה. בקובץ הארצי, 36 מהן ו-1 מהקווים הפעילים עדיין מסומנים כמתוכננים"
    ]
   },
   "metro": {
-   "checked": "2026-12-30T11:07:49+00:00",
+   "checked": "2026-12-31T10:49:25+00:00",
    "official": {
     "metro_line": "2026-01-08",
     "metro_stat": "2024-06-24"
@@ -36,10 +36,10 @@
     "line:planned": 4,
     "stop:planned": 109
    },
-   "fetched": "2026-12-30T11:07:49+00:00"
+   "fetched": "2026-12-31T10:49:25+00:00"
   },
   "rail": {
-   "checked": "2026-12-30T11:07:49+00:00",
+   "checked": "2026-12-31T10:49:25+00:00",
    "official": {
     "rail_stat": "2026-07-12",
     "rail_strat_station": "2021-03-07"
@@ -57,14 +57,14 @@
     "stop:planned": 48,
     "stop:unknown": 3
    },
-   "fetched": "2026-12-30T11:07:49+00:00",
+   "fetched": "2026-12-31T10:49:25+00:00",
    "notes": [
     "9 מסילות היסטוריות לא מוצגות",
     "9 תחנות מהתכנית האסטרטגית לא מוצגות, כי יש תחנה פעילה או בבנייה עד 600 מ' מהן"
    ]
   },
   "brt": {
-   "checked": "2026-12-30T11:07:49+00:00",
+   "checked": "2026-12-31T10:49:25+00:00",
    "official": {
     "brt_line": "2026-03-19"
    },
@@ -75,16 +75,16 @@
     "line:planned": 15,
     "line:construction": 4
    },
-   "fetched": "2026-12-30T11:07:49+00:00",
+   "fetched": "2026-12-31T10:49:25+00:00",
    "copy": "2026-10-01"
   },
   "busway": {
-   "checked": "2026-12-30T11:07:49+00:00",
+   "checked": "2026-12-31T10:49:25+00:00",
    "official": {
     "nataz_kayam": "2026-12-07",
     "nataz_planned": "2026-07-22"
    },
-   "ok": true,
+   "ok": false,
    "changed": "2026-12-29",
    "count": 4465,
    "counts": {
@@ -97,15 +97,16 @@
    "copy": "2026-10-01",
    "notes": [
     "99 נתיבים שבוטלו לא מוצגים"
-   ]
+   ],
+   "error": "HTTPError: 404 Client Error: Not Found for url: https://www.over.org.il/api/tables/append_nataz_kayam_7062fbba/features?limit=1000&offset=0"
   },
   "fast": {
-   "checked": "2026-12-30T11:07:49+00:00",
+   "checked": "2026-12-31T10:49:25+00:00",
    "official": {
     "fast_lanes": "2026-06-25"
    },
    "changed": "2026-12-30",
-   "ok": true,
+   "ok": false,
    "count": 13,
    "counts": {
     "line:existing": 5,
@@ -113,7 +114,8 @@
     "line:unknown": 1,
     "line:construction": 6
    },
-   "fetched": "2026-12-30T11:07:49+00:00"
+   "fetched": "2026-12-30T11:07:49+00:00",
+   "error": "HTTPError: 404 Client Error: Not Found for url: https://www.over.org.il/api/tables/append_fast_lanes_f47fa978/features?limit=1000&offset=0"
   }
  }
 }
