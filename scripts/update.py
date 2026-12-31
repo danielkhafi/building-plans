@@ -29,7 +29,23 @@ def get(url, **params):
         if r.status_code >= 500 and attempt < 2: time.sleep(10); continue
         r.raise_for_status(); return r
 
-def table(name):
+catalogue = None
+def current(prefix):
+    """שם הטבלה משתנה כשנקלטת גרסה חדשה. מחפש את הנוכחית לפי אותו מאגר, ורק עם גאומטריה."""
+    global catalogue
+    if catalogue is None: catalogue = get(f"{OVER}/api/tables").json()["tables"]
+    c = [t["table"] for t in sorted(catalogue, key=lambda t: "SHP" not in (t.get("title") or "")) if t["table"].startswith(prefix) and (t.get("field_flags") or {}).get("has_geometry")]
+    if not c: raise RuntimeError("אין כרגע טבלה עם גאומטריה במאגר " + prefix)
+    return c[0]
+
+def table(name, retry=True):
+    try: return rows(name)
+    except requests.HTTPError as e:
+        if e.response.status_code != 404 or not retry: raise
+    prefix = re.match(r"append_.+?_[0-9a-f]{8}(?=_|$)", name).group(0)
+    return table(current(prefix), False)
+
+def rows(name):
     feats, off = [], 0
     while True:
         d = get(f"{OVER}/api/tables/{name}/features", limit=1000, offset=off).json()
@@ -180,11 +196,13 @@ def busway():
         out.append(feat(f["geometry"], "line", cls(raw, [("בביצוע", CO), ("בתכנון", PL), ("עתידי", PL), ("פרוגרמטי", PL)]), raw, n=pick(p, "PTLNAME") or pick(p, "STREETNAME", "ROADNAME"), a=pick(p, "AUTHORITY"), o=f"מועד במקור: {o}" if re.search(r"20[2-9]\d", o) else "", m=month(pick(p, "YEARMONTH"))))
     return out, {"copy": at, "notes": [f"{gone} נתיבים שבוטלו לא מוצגים"]}
 def fast():
-    out = []
-    for f in table("append_fast_lanes_f47fa978"):
+    out, extra = [], {}
+    try: fs = table("append_fast_lanes_f47fa978")
+    except (requests.HTTPError, RuntimeError): fs, at = archived("f47fa978-69f7-4df0-bc2a-1e491bd98e15"); extra = {"copy": at}
+    for f in fs:
         p = f["properties"]; raw = pick(p, "STATUS")
         out.append(feat(f["geometry"], "line", cls(raw, [("נפתח לתנועה", EX), ("קיים", EX), ("ביצוע", CO), ("סטטוטוריקה", PL)]), raw or "אין סטטוס במקור", n=pick(p, "SEGMENT"), a="כביש " + pick(p, "ROAD").replace("כביש", "").strip(), m=month(pick(p, "YEARMONTH"))))
-    return out, {}
+    return out, extra
 
 LAYERS = {  # שם: (פונקציה, מאגרים רשמיים לתאריך, קישור לשכבה)
     "lrt": (lrt, ["lrt_line", "lrt_stat", "lrt_stations_area"]), "metro": (metro, ["metro_line", "metro_stat"]), "rail": (rail, ["rail_stat", "rail_strat_station"]),
