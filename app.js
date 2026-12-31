@@ -35,7 +35,7 @@ async function initMap() {
     map.addLayer({ id: "draw-f", type: "fill", source: "draw", paint: { "fill-color": "#d5008f", "fill-opacity": .1 } });
     map.addLayer({ id: "draw-l", type: "line", source: "draw", paint: { "line-color": "#d5008f", "line-width": 3 } });
     map.addLayer({ id: "draw-p", type: "circle", source: "draw", paint: { "circle-radius": 5, "circle-color": "#d5008f" } });
-    mapReady = true; window.Walk.init(map); window.Transit.init(map); window.Build.init(map); window.Shade.init(map); paintArea(); paintPlans();
+    mapReady = true; window.Walk.init(map); window.Transit.init(map); window.Build.init(map); window.Shade.init(map); window.Permits.init(map); paintArea(); paintPlans();
     // הקרדיט מוצג פתוח בהתחלה, ואז מתקפל לכפתור (i) כדי לא לכסות את המפה
     setTimeout(() => { const c = document.querySelector(".maplibregl-ctrl-attrib"); if (c && innerWidth <= 800) { c.classList.remove("maplibregl-compact-show"); c.removeAttribute("open"); } }, 6000);
   });
@@ -49,6 +49,7 @@ function onClick(e) {
   if (!mapReady) return;
   if (popup) popup.remove();
   if (window.Shade.state.open) return window.Shade.pick(c);
+  if (window.Permits.state.open) return searchPoint(c, "הנקודה שסומנה במפה");
   const ids = [...new Set((window.Walk.state.open || window.Build.state.open ? [] : map.queryRenderedFeatures(e.point, { layers: ["plans-f"] })).map(f => f.properties.id))];
   const here = () => searchPoint(c, "הנקודה שסומנה במפה"), lines = [...window.Build.hits(e.point), ...window.Walk.hits(e.point), ...window.Transit.hits(e.point)];
   if (!ids.length && !lines.length) return here();
@@ -112,7 +113,7 @@ async function run(area, label, note) {
   const signal = begin();
   Object.assign(S, { area, label, note: note || "", data: null, shown: [], sel: null, limit: 50 });
   $("radius").disabled = S.kind === "draw";
-  paintArea(); render(); paintPlans(); window.Transit.search(middle(area.geometry), label, area.geometry.type !== "Point"); window.Walk.search(middle(area.geometry), label, area.geometry.type !== "Point"); window.Build.search(middle(area.geometry)); window.Shade.search(middle(area.geometry), label);
+  paintArea(); render(); paintPlans(); window.Transit.search(middle(area.geometry), label, area.geometry.type !== "Point"); window.Walk.search(middle(area.geometry), label, area.geometry.type !== "Point"); window.Build.search(middle(area.geometry)); window.Shade.search(middle(area.geometry), label); window.Permits.search(middle(area.geometry), label, S.kind);
   fit(area.geometry.type === "Point" ? circle(area.geometry.coordinates, area.distance) : area.geometry, area.distance && area.geometry.type !== "Point" ? 120 : 40);
   say("מחפש תוכניות במינהל התכנון. באזור גדול זה יכול לקחת חצי דקה.");
   try {
@@ -154,12 +155,12 @@ $("drawDone").onclick = () => { const r = [...S.draw, S.draw[0]]; drawMode(false
 
 /* ---------- תוכניות / תחבורה ---------- */
 function view(v) {
-  for (const [b, n] of [["viewPlans", "plans"], ["viewTransit", "transit"], ["viewWalk", "walk"], ["view3d", "3d"], ["viewShade", "shade"]]) $(b).ariaSelected = String(v === n);
-  $("panel").classList.toggle("t", v !== "plans"); $("transit").hidden = v !== "transit"; $("walk").hidden = v !== "walk"; $("legend").hidden = v === "walk" || v === "3d" || v === "shade"; $("build3").hidden = v !== "3d"; $("shade").hidden = v !== "shade";
+  for (const [b, n] of [["viewPlans", "plans"], ["viewTransit", "transit"], ["viewWalk", "walk"], ["view3d", "3d"], ["viewShade", "shade"], ["viewPermits", "permits"]]) $(b).ariaSelected = String(v === n);
+  $("panel").classList.toggle("t", v !== "plans"); $("transit").hidden = v !== "transit"; $("walk").hidden = v !== "walk"; $("legend").hidden = v === "walk" || v === "3d" || v === "shade"; $("build3").hidden = v !== "3d"; $("shade").hidden = v !== "shade"; $("permits").hidden = v !== "permits"; window.Permits.open(v === "permits");
   if (v === "transit") window.Transit.open();
   window.Walk.open(v === "walk"); if (v !== "shade") window.Shade.open(false); window.Build.open(v === "3d" || v === "shade"); if (v === "shade") window.Shade.open(true); else if (v === "3d") window.Build.layers();
 }
-$("viewPlans").onclick = () => view("plans"); $("viewTransit").onclick = () => view("transit"); $("viewWalk").onclick = () => view("walk"); $("view3d").onclick = () => view("3d"); $("viewShade").onclick = () => view("shade");
+$("viewPlans").onclick = () => view("plans"); $("viewTransit").onclick = () => view("transit"); $("viewWalk").onclick = () => view("walk"); $("view3d").onclick = () => view("3d"); $("viewShade").onclick = () => view("shade"); $("viewPermits").onclick = () => view("permits");
 
 /* ---------- מסננים ---------- */
 function tally(get) { const m = new Map(); for (const p of S.data.plans) for (const v of get(p)) m.set(v, (m.get(v) || 0) + 1); return [...m].sort((a, b) => b[1] - a[1]); }
@@ -253,7 +254,7 @@ $("xls").onclick = async () => {
     const head = ["מספר תוכנית", "שם", "סטטוס", "שלב", "תאריך אישור", "פרסום ברשומות", "עדכון אחרון", "ייעודים", ...C.QUANT.map(q => q[1]), "שטח (דונם)", "סוג", "יישוב", "מחוז", "קישור למקור"];
     const rows = S.shown.map(p => [p.number, p.name, p.status, p.sub, p.dateKind === "approval" ? day(p.date) : "", day(p.published), day(p.updated), p.uses.join(", "), ...C.QUANT.map(q => { const v = p.quant.find(x => x.key === q[0]); return v ? v.value : ""; }), p.dunam ?? "", p.type, p.town, p.district, p.url ? { t: "s", v: p.url, l: { Target: p.url } } : ""]);
     const ws = X.utils.aoa_to_sheet([head, ...rows]); ws["!cols"] = head.map((h, i) => ({ wch: [16, 44, 18, 16, 12, 14, 12, 40][i] || (i === head.length - 1 ? 48 : 14) })); ws["!autofilter"] = { ref: X.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: rows.length, c: head.length - 1 } }) };
-    const info = X.utils.aoa_to_sheet([["מקום", S.label], ["רדיוס (מטר)", S.area.distance || "לא רלוונטי"], ["מסננים", filterText()], ["נשלף בתאריך", new Date(S.data.at).toLocaleString("he-IL")], ["תוכניות באזור", S.data.total], ["תוכניות בקובץ", S.shown.length], ["לא נכללו: ללא תאריך", $("undated").checked ? 0 : S.undated], ["מקור", "מינהל התכנון, XPLAN"], ["מה חסר", "תוכניות שלא הוגשו באופן מקוון (לפני 2011), הודעות 77-78 והיתרי בנייה. תא ריק או 0 במקור מוצג כריק."], ["מעמד", "מידע לא מחייב. יש לבדוק במבא\"ת."]]); info["!cols"] = [{ wch: 24 }, { wch: 90 }];
+    const info = X.utils.aoa_to_sheet([["מקום", S.label], ["רדיוס (מטר)", S.area.distance || "לא רלוונטי"], ["מסננים", filterText()], ["נשלף בתאריך", new Date(S.data.at).toLocaleString("he-IL")], ["תוכניות באזור", S.data.total], ["תוכניות בקובץ", S.shown.length], ["לא נכללו: ללא תאריך", $("undated").checked ? 0 : S.undated], ["מקור", "מינהל התכנון, XPLAN"], ["מה חסר", "תוכניות שלא הוגשו באופן מקוון (לפני 2011), הודעות 77-78 והיתרי בנייה (קישור לחיפוש העירוני נמצא בלשונית היתרים). תא ריק או 0 במקור מוצג כריק."], ["מעמד", "מידע לא מחייב. יש לבדוק במבא\"ת."]]); info["!cols"] = [{ wch: 24 }, { wch: 90 }];
     const wb = X.utils.book_new(); wb.Workbook = { Views: [{ RTL: true }] }; X.utils.book_append_sheet(wb, ws, "תוכניות"); X.utils.book_append_sheet(wb, info, "מקור ומגבלות");
     const n = new Date(), z = x => String(x).padStart(2, "0"); const url = URL.createObjectURL(new Blob([X.write(wb, { type: "array", bookType: "xlsx" })], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
     const a = el("a", { href: url, download: `plans_${n.getFullYear()}-${z(n.getMonth() + 1)}-${z(n.getDate())}.xlsx` }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 30e3);
@@ -264,7 +265,7 @@ $("aboutBtn").onclick = () => $("about").showModal();
 apply();
 say("חפשו כתובת או גוש/חלקה, או לחצו על המפה.");
 C.sourceDate().then(d => $("fresh").textContent = d ? `מינהל התכנון: העדכון האחרון במקור הוא מ-${C.fmt(d)}. נבדק עכשיו.` : "מינהל התכנון: תאריך העדכון לא ידוע.").catch(e => $("fresh").textContent = "מינהל התכנון לא זמין כרגע: " + e.message);
-window.Transit.onFocus = g => fit(g, 70); window.Walk.onArea = g => fit(g, 25);
+window.Transit.onFocus = g => fit(g, 70); window.Walk.onArea = g => fit(g, 25); window.Permits.onArea = g => fit(g, 120);
 initMap();
 window.__app = S;
 })();

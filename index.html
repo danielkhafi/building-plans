@@ -8,7 +8,7 @@
 <meta name="description" content="תוכניות בנייה ותחבורה בישראל על מפה">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230b57d0'/%3E%3Cpath d='M8 23V11l8-4 8 4v12z' fill='none' stroke='%23fff' stroke-width='2.5' stroke-linejoin='round'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="vendor/maplibre-gl.css">
-<link rel="stylesheet" href="style.css?v=12">
+<link rel="stylesheet" href="style.css?v=13">
 </head>
 <body>
 <aside id="panel">
@@ -59,11 +59,13 @@
     <button type="button" role="tab" id="viewWalk" aria-selected="false">הליכה</button>
     <button type="button" role="tab" id="view3d" aria-selected="false">תלת־ממד</button>
     <button type="button" role="tab" id="viewShade" aria-selected="false">צל</button>
+    <button type="button" role="tab" id="viewPermits" aria-selected="false">היתרים</button>
   </div>
   <section id="transit" hidden></section>
   <section id="walk" hidden></section>
   <section id="build3" hidden></section>
   <section id="shade" hidden></section>
+  <section id="permits" hidden></section>
   <div id="status" role="status" aria-live="polite"></div>
   <div id="bar" hidden><strong id="count"></strong><button type="button" id="xls">ייצוא לאקסל</button></div>
   <ol id="list"></ol>
@@ -84,7 +86,7 @@
   <ul>
     <li>תוכניות שהוגשו לפני 2011 או שלא הוגשו באופן מקוון.</li>
     <li>הודעות לפי סעיפים 77-78.</li>
-    <li>היתרי בנייה.</li>
+    <li>היתרי בנייה. בלשונית "היתרים" יש קישור לחיפוש העירוני ב-11 ערים, ובשש מהן הוא נפתח ישר על החלקה.</li>
     <li>מסמכים של חלק מהתוכניות. קובצי DWG לא נמצאו במקור.</li>
     <li>מועדי פתיחה של הרכבת הקלה והמטרו. הם לא מופיעים במקור.</li>
   </ul>
@@ -141,6 +143,7 @@
 <script src="walk.js?v=8"></script>
 <script src="build3d.js?v=4"></script>
 <script src="shade.js?v=1"></script>
-<script src="app.js?v=10"></script>
+<script src="permits.js?v=1"></script>
+<script src="app.js?v=11"></script>
 </body>
 </html>
